@@ -6,6 +6,7 @@ import ViewHandler from '/SWAC/swac/ViewHandler.js';
 export async function createJobList(container, {
     fromName = 'datajobs',
     fromWheres = {},
+    objectId,
     relations,
     loadRelations = loadJobRelations,
     apiBase = '/SmartDataJobs/smartdatajobs/jobexecution/',
@@ -16,6 +17,39 @@ export async function createJobList(container, {
 } = {}) {
     if (!container || !container.id)
         throw new Error('Joblist requires a container with a unique id.');
+
+    if (objectId != null) {
+        if (!/^\d+$/.test(String(objectId)))
+            throw new Error('Invalid monitoring object id.');
+        const assignments = await window.swac.Model.load({
+            fromName: collection + '_join_oo',
+            fromWheres: {storage, filter: 'oo_id,eq,' + objectId}
+        });
+        const ids = new Set(assignments.getSets().filter(link => link?.datajob_id != null)
+            .map(link => String(link.datajob_id)));
+        if (ids.size) {
+            relations = relations ?? await loadJobRelations(null, {collection, storage});
+            // Include every active successor, without following links back to other roots.
+            const pending = [...ids];
+            for (let index = 0; index < pending.length; index++) {
+                for (const edge of relations) {
+                    const child = String(edge.childId);
+                    if (String(edge.parentId) === pending[index] && !ids.has(child)) {
+                        ids.add(child);
+                        pending.push(child);
+                    }
+                }
+            }
+            relations = relations.filter(edge => ids.has(String(edge.parentId)) && ids.has(String(edge.childId)));
+            const filter = 'id,in,' + [...ids].join(',');
+            fromWheres = {...fromWheres, filter: fromWheres.filter ? fromWheres.filter + '&filter=' + filter : filter};
+        } else {
+            // An empty assignment must never fall back to showing all jobs.
+            fromName = 'none';
+            fromWheres = {};
+            relations = [];
+        }
+    }
 
     const response = await fetch(new URL('../../sites/datajobs/joblist.html', import.meta.url));
     if (!response.ok)
@@ -29,7 +63,8 @@ export async function createJobList(container, {
     list.id = container.id + '_list';
     history.id = container.id + '_history';
     modal.id = container.id + '_history_modal';
-    const where = Object.entries(fromWheres).map(([key, value]) => key + '=' + value).join(' AND ');
+    const where = Object.entries(fromWheres).flatMap(([key, value]) =>
+        String(value).split('&' + key + '=').map(part => key + '=' + part)).join(' AND ');
     list.setAttribute('swa', 'Present FROM ' + fromName + (where ? ' WHERE ' + where : ''));
 
     const states = new Map();
@@ -80,6 +115,7 @@ export async function createJobList(container, {
 
     window[history.id + '_options'] = {showWhenNoData: true};
     window[list.id + '_options'] = {
+        showWhenNoData: true,
         customAfterAddSet: () => queueMicrotask(() => { if (view) render(); }),
         plugins: new Map([
             ['TableFilter', {id: 'TableFilter', active: true}],
@@ -180,6 +216,10 @@ export async function createJobList(container, {
         return refreshPromise;
     }
     async function refreshState() {
+        if (objectId != null && !rows().length) {
+            render();
+            return;
+        }
         stateError = '';
         logError = '';
         try {
@@ -188,17 +228,19 @@ export async function createJobList(container, {
                 throw new Error('Invalid SmartDataJobs states response.');
 
             // BEGIN DEBUG RESPONSE: remove this block after testing.
-            const debugJob = {
-                id: -1,
-                name: '[DEBUG] Running job',
-                state: 'running',
-                stoppable: false,
-                lastlog: [{result: '{"state":"finished"}', iserror: false, wastimeout: false}]
-            };
-            body.jobs.push(debugJob);
-            // Names and table rows normally come from the separate definition source.
-            if (!rows().some(row => row.swac_dataset.id === debugJob.id))
-                view.addData(view.options.fromName, [{id: debugJob.id, name: debugJob.name}]);
+            if (objectId == null) {
+                const debugJob = {
+                    id: -1,
+                    name: '[DEBUG] Running job',
+                    state: 'running',
+                    stoppable: false,
+                    lastlog: [{result: '{"state":"finished"}', iserror: false, wastimeout: false}]
+                };
+                body.jobs.push(debugJob);
+                // Names and table rows normally come from the separate definition source.
+                if (!rows().some(row => row.swac_dataset.id === debugJob.id))
+                    view.addData(view.options.fromName, [{id: debugJob.id, name: debugJob.name}]);
+            }
             // END DEBUG RESPONSE
 
             const runtime = new Map(body.jobs.map(job => [String(job.id), job]));
@@ -302,7 +344,7 @@ async function loadJobRelations(view, {collection, storage}) {
     const source = await window.swac.Model.load({
         fromName: collection + '_chain',
         fromWheres: {storage, filter: 'active,eq,true'},
-        fromHeaders: view.options.fromHeaders
+        fromHeaders: view?.options.fromHeaders
     });
     return source.getSets()
         .filter(link => link && (link.active === true || link.active === 'true' || link.active === 1))

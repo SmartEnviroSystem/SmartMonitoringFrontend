@@ -56,6 +56,23 @@ document.addEventListener('swac_ready', function () {
     }
 });
 
+// Reuse the central job list for jobs assigned to the current monitoring object.
+document.addEventListener('swac_components_complete', async () => {
+    const container = document.querySelector('[data-object-joblist]');
+    const objectId = window.swac.getParameterFromURL('oo_id', window.location);
+    if (!container || !objectId) return;
+    try {
+        const {createJobList} = await import('../datajobs/joblist.js');
+        await createJobList(container, {objectId});
+    } catch (error) {
+        container.classList.add('uk-alert-warning');
+        container.setAttribute('role', 'alert');
+        container.textContent = window.swac.lang.getTranslationForId('core.sourceerror')
+            .replace('%source%', 'datajobs_join_oo');
+        console.error('Could not load jobs for the monitoring object.', error);
+    }
+}, {once: true});
+
 // Options for breadrump
 var parents_options = {
     showWhenNoData: false
