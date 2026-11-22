@@ -98,6 +98,23 @@ export async function createJobList(container, {
         return root === null || [...busy].some(id => rootId(id) === root)
             || [...states].some(([id, info]) => active(info.state) && rootId(id) === root);
     }
+    function chainComplete(record) {
+        const root = rootId(record.id);
+        if (root === null) return false;
+        const links = edges.filter(edge => rootId(edge.parentId) === root);
+        if (!links.length) return true;
+        const ids = new Set(links.flatMap(edge => [String(edge.parentId), String(edge.childId)]));
+        if (![...ids].every(id => {
+            const info = states.get(id);
+            return info?.state && !active(info.state) && lastOutcome(info.log) === 'ok';
+        })) return false;
+        // A successor's older result does not complete the predecessor's new run.
+        return links.every(edge => {
+            const parentTime = Date.parse(states.get(String(edge.parentId)).log?.ts);
+            const childTime = Date.parse(states.get(String(edge.childId)).log?.ts);
+            return Number.isFinite(parentTime) && Number.isFinite(childTime) && childTime >= parentTime;
+        });
+    }
     function canStart(record) {
         return !!current(record)?.state && !parents(record.id).length && !chainActive(record);
     }
@@ -192,6 +209,16 @@ export async function createJobList(container, {
         const body = await response.json();
         if (!response.ok || body.errors?.length)
             throw new Error(body.errors?.join('; ') || 'HTTP ' + response.status);
+        if (action === 'start' && Array.isArray(body.jobs)) {
+            const failures = body.jobs.filter(job => job.state === 'failed' || job.paramError);
+            if (failures.length) {
+                const details = failures.map(job => {
+                    const reason = [...new Set([job.paramError, job.statemsg].filter(Boolean))].join(' — ');
+                    return (job.name || '#' + (job.id ?? id)) + ': ' + (reason || text('job_result_error'));
+                });
+                throw new Error(details.join('; '));
+            }
+        }
         return body;
     }
     async function latestLog(id, runtime) {
@@ -229,17 +256,64 @@ export async function createJobList(container, {
 
             // BEGIN DEBUG RESPONSE: remove this block after testing.
             if (objectId == null) {
-                const debugJob = {
-                    id: -1,
-                    name: '[DEBUG] Running job',
-                    state: 'running',
-                    stoppable: false,
-                    lastlog: [{result: '{"state":"finished"}', iserror: false, wastimeout: false}]
-                };
-                body.jobs.push(debugJob);
-                // Names and table rows normally come from the separate definition source.
-                if (!rows().some(row => row.swac_dataset.id === debugJob.id))
-                    view.addData(view.options.fromName, [{id: debugJob.id, name: debugJob.name}]);
+                // Local sample responses only. Negative ids distinguish them from real jobs.
+                const log = (state, step, statemsg = '', timeout = false) => ({
+                    ts: '2026-11-22T10:' + String(step).padStart(2, '0') + ':00Z',
+                    result: JSON.stringify({state, statemsg}),
+                    iserror: state === 'failed' || state === 'error',
+                    wastimeout: timeout
+                });
+                const job = (id, name, state, lastlog = {result: null}) => ({
+                    id, name: '[DEBUG] ' + name, state, stoppable: false, lastlog: [lastlog]
+                });
+                const debugJobs = [
+                    // Running chain: successful steps stay yellow, the last step waits.
+                    job(-10, 'Kette läuft — Schritt 1', 'stopped', log('finished', 0)),
+                    job(-11, 'Kette läuft — Schritt 2', 'running'),
+                    job(-12, 'Kette läuft — Schritt 3', 'waiting'),
+
+                    // Complete chain: all three steps turn green.
+                    job(-20, 'Kette erfolgreich — Schritt 1', 'stopped', log('finished', 0)),
+                    job(-21, 'Kette erfolgreich — Schritt 2', 'stopped', log('finished', 1)),
+                    job(-22, 'Kette erfolgreich — Schritt 3', 'stopped', log('finished', 2)),
+
+                    // Failed chain: yellow success, red error, gray waiting.
+                    job(-30, 'Kette mit Fehler — Schritt 1', 'stopped', log('finished', 0)),
+                    job(-31, 'Kette mit Fehler — Schritt 2', 'stopped', log('failed', 1, 'Verarbeitung fehlgeschlagen (Exitcode 2).')),
+                    job(-32, 'Kette mit Fehler — Schritt 3', 'waiting'),
+
+                    // Timeout chain: the failed step gets a distinct red timeout badge.
+                    job(-40, 'Kette mit Timeout — Schritt 1', 'stopped', log('finished', 0)),
+                    job(-41, 'Kette mit Timeout — Schritt 2', 'stopped', log('failed', 1, 'Execution timeout nach 30 Sekunden.', true)),
+                    job(-42, 'Kette mit Timeout — Schritt 3', 'waiting'),
+
+                    // Independent jobs for comparing all badge variants.
+                    job(-1, 'Einzeljob — läuft', 'running'),
+                    job(-2, 'Einzeljob — wartet', 'waiting'),
+                    job(-3, 'Einzeljob — erfolgreich', 'stopped', log('finished', 0)),
+                    job(-4, 'Einzeljob — Fehler', 'stopped', log('failed', 0, 'Beispiel für einen fehlgeschlagenen Job.')),
+                    job(-5, 'Einzeljob — Timeout', 'stopped', log('failed', 0, 'Execution timeout nach 30 Sekunden.', true)),
+                    job(-6, 'Einzeljob — noch nicht ausgeführt', 'stopped'),
+                    job(-7, 'Einzeljob — abgebrochen', 'stopped', log('stopped', 0, 'Ausführung wurde abgebrochen.'))
+                ];
+                const debugEdges = [
+                    {parentId: -10, childId: -11}, {parentId: -11, childId: -12},
+                    {parentId: -20, childId: -21}, {parentId: -21, childId: -22},
+                    {parentId: -30, childId: -31}, {parentId: -31, childId: -32},
+                    {parentId: -40, childId: -41}, {parentId: -41, childId: -42}
+                ];
+                const newEdges = debugEdges.filter(edge => !edges.some(existing =>
+                    existing.parentId === edge.parentId && existing.childId === edge.childId));
+                if (newEdges.length) {
+                    edges = [...edges, ...newEdges];
+                    view.getPlugin('TableHierarchy').swac_comp.setRelations(edges);
+                }
+                body.jobs.push(...debugJobs);
+                // Add missing display rows once; polling only replaces the sample response.
+                const visibleIds = new Set(rows().map(row => String(row.swac_dataset.id)));
+                const newJobs = debugJobs.filter(job => !visibleIds.has(String(job.id)));
+                if (newJobs.length)
+                    view.addData(view.options.fromName, newJobs.map(({id, name}) => ({id, name})));
             }
             // END DEBUG RESPONSE
 
@@ -284,8 +358,23 @@ export async function createJobList(container, {
         if (actionHeader) actionHeader.textContent = text('job_column_actions');
         for (const row of rows()) {
             const info = current(row.swac_dataset);
-            row.querySelector('[attrname="job_status"]').textContent = info?.state || '—';
-            row.querySelector('[attrname="job_last_result"]').textContent = lastOutcome(info?.log);
+            const outcome = lastOutcome(info?.log);
+            const successTone = chainComplete(row.swac_dataset) ? 'success' : 'warning';
+            const result = outcome === 'ok'
+                ? {label: 'job_result_success', tone: successTone}
+                : outcome === 'failed'
+                    ? {label: resultLabel(info.log), tone: 'danger'}
+                    : {label: 'job_result_unknown', tone: 'neutral'};
+            const status = info?.state === 'running'
+                ? {label: 'job_status_running', tone: 'warning'}
+                : info?.state === 'waiting'
+                    ? {label: 'job_status_waiting', tone: 'neutral'}
+                    : info?.state === 'stopped'
+                        ? (outcome === '—' ? {label: 'job_status_stopped', tone: 'neutral'} : result)
+                        : {label: 'job_status_unknown', tone: 'neutral'};
+            badge(row.querySelector('[attrname="job_status"]'), status,
+                active(info?.state) ? '' : resultMessage(info?.log));
+            badge(row.querySelector('[attrname="job_last_result"]'), result, resultMessage(info?.log));
             // The current API has no execution duration. Never derive it from log gaps.
             row.querySelector('[attrname="job_last_duration"]').textContent = '—';
             row.querySelector('[data-job-running]').hidden = info?.state !== 'running';
@@ -294,6 +383,14 @@ export async function createJobList(container, {
         view.getPlugin('TableActions').swac_comp.refresh();
         message.textContent = [stateError, logError, actionError].filter(Boolean).join(' ');
         message.hidden = !message.textContent;
+        message.className = actionError ? 'uk-alert-danger' : 'uk-alert-warning';
+    }
+    function badge(element, {label, tone}, tooltip) {
+        element.className = 'uk-badge ' + (tone === 'neutral'
+            ? 'uk-background-muted uk-text-emphasis' : 'uk-label-' + tone);
+        element.setAttribute('swac_lang', label);
+        element.textContent = text(label);
+        element.title = tooltip || '';
     }
     async function execute(action, record, allowed) {
         const id = String(record.id);
@@ -307,6 +404,8 @@ export async function createJobList(container, {
             await refresh();
         } catch (error) {
             actionError = text('job_action_failed') + ' ' + error.message;
+            if (refreshPromise) await refreshPromise;
+            await refresh();
         } finally {
             busy.delete(id);
             render();
@@ -319,6 +418,22 @@ export async function createJobList(container, {
             .catch(error => { actionError = text('job_action_failed') + ' ' + error.message; render(); });
         UIkit.modal(modal).show();
     }
+}
+
+function resultLabel(log) {
+    const timeout = log?.wastimeout;
+    if (timeout === true || timeout === 'true' || timeout === 1) return 'job_result_timeout';
+    return ['stopped', 'aborted', 'cancelled'].includes(resultState(log))
+        ? 'job_result_aborted' : 'job_result_error';
+}
+
+function resultMessage(log) {
+    let result = log?.result;
+    if (typeof result === 'string') {
+        try { result = JSON.parse(result); } catch { return ''; }
+    }
+    return typeof result === 'object' && result !== null
+        ? String(result.statemsg || result.stateMsg || result.paramError || '') : '';
 }
 
 function resultState(log) {

@@ -783,7 +783,7 @@
                             "id":2000,
                             "name": "menu_jobs",
                             "rfrom": "*",
-                            "rto": "jobs/index.html",
+                            "rto": "datajobs/index.html",
                             "active": true
                         },
                         {
