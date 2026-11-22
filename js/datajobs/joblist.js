@@ -95,36 +95,53 @@ export async function createJobList(container, {
     }
     function chainActive(record) {
         const root = rootId(record.id);
-        return root === null || [...busy].some(id => rootId(id) === root)
-            || [...states].some(([id, info]) => active(info.state) && rootId(id) === root);
+        if (root === null || [...busy].some(id => rootId(id) === root)) return true;
+        const members = [...states].filter(([id]) => rootId(id) === root);
+        const rootTime = Date.parse(states.get(root)?.log?.ts);
+        const failed = members.some(([, info]) => !active(info.state) && info.logCurrent
+            && lastOutcome(info.log) === 'failed'
+            && (!Number.isFinite(rootTime) || Date.parse(info.log?.ts) >= rootTime));
+        // Waiting successors cannot proceed after a failure; allow restarting the chain.
+        return members.some(([, info]) => info.state === 'running'
+            || (info.state === 'waiting' && !failed));
     }
-    function chainComplete(record) {
-        const root = rootId(record.id);
-        if (root === null) return false;
-        const links = edges.filter(edge => rootId(edge.parentId) === root);
-        if (!links.length) return true;
-        const ids = new Set(links.flatMap(edge => [String(edge.parentId), String(edge.childId)]));
-        if (![...ids].every(id => {
-            const info = states.get(id);
-            return info?.state && !active(info.state) && lastOutcome(info.log) === 'ok';
-        })) return false;
-        // A successor's older result does not complete the predecessor's new run.
-        return links.every(edge => {
-            const parentTime = Date.parse(states.get(String(edge.parentId)).log?.ts);
-            const childTime = Date.parse(states.get(String(edge.childId)).log?.ts);
-            return Number.isFinite(parentTime) && Number.isFinite(childTime) && childTime >= parentTime;
-        });
+    function hasRunningDescendant(record) {
+        return hasDescendant(record, info => info?.state === 'running');
     }
+    function hasDescendant(record, matches) {
+        const pending = [String(record.id)];
+        const visited = new Set(pending);
+        for (let index = 0; index < pending.length; index++) {
+            for (const edge of edges) {
+                const child = String(edge.childId);
+                if (String(edge.parentId) !== pending[index] || visited.has(child)) continue;
+                visited.add(child);
+                if (matches(states.get(child))) return true;
+                pending.push(child);
+            }
+        }
+        return false;
+    }
+
+    // Display rules; execution guards and API calls remain separate.
+    function showStart(record) {
+        return !!current(record)?.state && current(record).state !== 'running'
+            && !parents(record.id).length && !hasRunningDescendant(record);
+    }
+    function showReplay(record) {
+        const info = current(record);
+        return !!info?.state && !active(info.state) && parents(record.id).length > 0
+            && rootId(record.id) !== null && info.logCurrent && lastOutcome(info.log) === 'failed';
+    }
+    function showStop(record) {
+        return current(record)?.state === 'running' || hasRunningDescendant(record);
+    }
+
     function canStart(record) {
         return !!current(record)?.state && !parents(record.id).length && !chainActive(record);
     }
     function canReplay(record) {
-        const previous = parents(record.id);
-        const parent = previous.length === 1 ? states.get(previous[0]) : null;
-        // "stopped" alone also means never started or normally completed.
-        return !!current(record)?.state && !!parent?.state && !active(parent.state)
-            && parent.logCurrent && ['stopped', 'aborted', 'cancelled'].includes(resultState(parent.log))
-            && !chainActive(record);
+        return showReplay(record) && !chainActive(record);
     }
     function canStop(record) {
         return current(record)?.state === 'running' && current(record)?.stoppable === true;
@@ -156,21 +173,21 @@ export async function createJobList(container, {
                     {
                         id: container.id + '_play', icon: 'play',
                         get title() { return text('job_start'); },
-                        visible: record => !parents(record.id).length,
+                        visible: showStart,
                         disabled: record => busy.has(String(record.id)) || !canStart(record),
                         onClick: record => execute('start', record, canStart)
                     },
                     {
                         id: container.id + '_replay', icon: 'refresh',
                         get title() { return text('job_replay'); },
-                        visible: canReplay,
+                        visible: showReplay,
                         disabled: record => busy.has(String(record.id)),
                         onClick: record => execute('start', record, canReplay)
                     },
                     {
                         id: container.id + '_stopJob', icon: 'ban',
                         get title() { return text('job_stop'); },
-                        visible: canStop,
+                        visible: showStop,
                         disabled: record => busy.has(String(record.id)),
                         onClick: record => execute('stop', record, canStop)
                     }
@@ -349,19 +366,20 @@ export async function createJobList(container, {
         return [...list.querySelectorAll('tr.swac_repeatedForSet')].filter(row => row.swac_dataset);
     }
     function render() {
+        const {scrollX, scrollY} = window;
         for (const th of list.querySelectorAll('th[data-job-column]')) {
             // Preserve TableFilter's input and its original attribute key.
             const node = th.firstChild;
-            if (node?.nodeType === 3) node.nodeValue = text('job_column_' + th.getAttribute('data-job-column').replace(/^job_/, ''));
+            const title = text('job_column_' + th.getAttribute('data-job-column').replace(/^job_/, ''));
+            if (node?.nodeType === 3 && node.nodeValue !== title) node.nodeValue = title;
         }
         const actionHeader = list.querySelector('.swac_tableactions_header');
-        if (actionHeader) actionHeader.textContent = text('job_column_actions');
+        if (actionHeader) update(actionHeader, 'textContent', text('job_column_actions'));
         for (const row of rows()) {
             const info = current(row.swac_dataset);
             const outcome = lastOutcome(info?.log);
-            const successTone = chainComplete(row.swac_dataset) ? 'success' : 'warning';
             const result = outcome === 'ok'
-                ? {label: 'job_result_success', tone: successTone}
+                ? {label: 'job_result_success', tone: 'success'}
                 : outcome === 'failed'
                     ? {label: resultLabel(info.log), tone: 'danger'}
                     : {label: 'job_result_unknown', tone: 'neutral'};
@@ -376,21 +394,37 @@ export async function createJobList(container, {
                 active(info?.state) ? '' : resultMessage(info?.log));
             badge(row.querySelector('[attrname="job_last_result"]'), result, resultMessage(info?.log));
             // The current API has no execution duration. Never derive it from log gaps.
-            row.querySelector('[attrname="job_last_duration"]').textContent = '—';
-            row.querySelector('[data-job-running]').hidden = info?.state !== 'running';
+            update(row.querySelector('[attrname="job_last_duration"]'), 'textContent', '—');
+            const isRoot = !parents(row.swac_dataset.id).length;
+            const rootTime = Date.parse(info?.log?.ts);
+            const failedChild = isRoot && hasDescendant(row.swac_dataset, child =>
+                child?.logCurrent && !active(child.state) && lastOutcome(child.log) === 'failed'
+                && (!Number.isFinite(rootTime) || Date.parse(child.log?.ts) >= rootTime));
+            const warning = row.querySelector('[data-job-chain-warning]');
+            update(warning, 'hidden', !failedChild);
+            update(warning, 'title', text('job_chain_child_failed'));
+            if (warning.getAttribute('aria-label') !== text('job_chain_child_failed'))
+                warning.setAttribute('aria-label', text('job_chain_child_failed'));
+            update(row.querySelector('[data-job-running]'), 'hidden',
+                info?.state !== 'running' && !(isRoot && hasRunningDescendant(row.swac_dataset)));
         }
         view.getPlugin('TableHierarchy').swac_comp.render();
         view.getPlugin('TableActions').swac_comp.refresh();
-        message.textContent = [stateError, logError, actionError].filter(Boolean).join(' ');
-        message.hidden = !message.textContent;
-        message.className = actionError ? 'uk-alert-danger' : 'uk-alert-warning';
+        update(message, 'textContent', [stateError, logError, actionError].filter(Boolean).join(' '));
+        update(message, 'hidden', !message.textContent);
+        update(message, 'className', actionError ? 'uk-alert-danger' : 'uk-alert-warning');
+        if (window.scrollX !== scrollX || window.scrollY !== scrollY)
+            window.scrollTo({left: scrollX, top: scrollY, behavior: 'instant'});
     }
     function badge(element, {label, tone}, tooltip) {
-        element.className = 'uk-badge ' + (tone === 'neutral'
-            ? 'uk-background-muted uk-text-emphasis' : 'uk-label-' + tone);
-        element.setAttribute('swac_lang', label);
-        element.textContent = text(label);
-        element.title = tooltip || '';
+        update(element, 'className', 'uk-badge ' + (tone === 'neutral'
+            ? 'uk-background-muted uk-text-emphasis' : 'uk-label-' + tone));
+        if (element.getAttribute('swac_lang') !== label) element.setAttribute('swac_lang', label);
+        update(element, 'textContent', text(label));
+        update(element, 'title', tooltip || '');
+    }
+    function update(element, property, value) {
+        if (element[property] !== value) element[property] = value;
     }
     async function execute(action, record, allowed) {
         const id = String(record.id);

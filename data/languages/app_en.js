@@ -667,6 +667,7 @@ var app_en = {
     job_status_stopped: 'Inactive',
     job_status_unknown: 'Unknown',
     job_result_success: 'Successful',
+    job_chain_child_failed: 'A following job has failed.',
     job_result_error: 'Error',
     job_result_timeout: 'Timeout',
     job_result_aborted: 'Aborted',

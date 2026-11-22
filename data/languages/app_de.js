@@ -638,6 +638,7 @@ var app_de = {
     job_status_stopped: 'Nicht aktiv',
     job_status_unknown: 'Unbekannt',
     job_result_success: 'Erfolgreich',
+    job_chain_child_failed: 'Ein nachfolgender Job ist fehlgeschlagen.',
     job_result_error: 'Fehler',
     job_result_timeout: 'Zeitüberschreitung',
     job_result_aborted: 'Abgebrochen',
