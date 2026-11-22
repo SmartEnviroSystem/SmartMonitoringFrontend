@@ -149,6 +149,7 @@ export async function createJobList(container, {
 
     window[history.id + '_options'] = {showWhenNoData: true};
     window[list.id + '_options'] = {
+        rowHover: true,
         showWhenNoData: true,
         customAfterAddSet: () => queueMicrotask(() => { if (view) render(); }),
         plugins: new Map([
