@@ -1,0 +1,32 @@
+[
+    {
+        "timestamp": "2026-01-01T00:00:00",
+        "value_1": 21.4,
+        "value_2": 48,
+        "value_3": null
+    },
+    {
+        "timestamp": "2026-01-01T00:05:00",
+        "value_1": 21.5,
+        "value_2": null,
+        "value_3": 120
+    },
+    {
+        "timestamp": "2026-01-01T00:10:00",
+        "value_1": null,
+        "value_2": 49,
+        "value_3": 118
+    },
+    {
+        "timestamp": "2026-01-01T00:15:00",
+        "value_1": 21.6,
+        "value_2": 50,
+        "value_3": null
+    },
+    {
+        "timestamp": "2026-01-01T00:20:00",
+        "value_1": null,
+        "value_2": null,
+        "value_3": 122
+    }
+]

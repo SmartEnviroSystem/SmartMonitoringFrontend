@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Datenquellen / DataJobs / Geräte</title>
+
+    <!-- UIkit -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uikit@3.19.3/dist/css/uikit.min.css" />
+    <script src="https://cdn.jsdelivr.net/npm/uikit@3.19.3/dist/js/uikit.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/uikit@3.19.3/dist/js/uikit-icons.min.js"></script>
+
+    <!-- SWAC -->
+    <script src="/swac/swac.js"></script>
+    <link rel="stylesheet" href="/swac/swac.css">
+
+    <style>
+        .status-ok { color: #32d296; }
+        .status-warn { color: #faa05a; }
+        .status-error { color: #f0506e; }
+        .status-none { color: #999; }
+
+        .flow-box {
+            border: 1px solid #ddd;
+            padding: 12px;
+            border-radius: 6px;
+            background: #fff;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .flow-box:hover {
+            background: #f5f5f5;
+        }
+
+        /* VISUELLE VERBINDUNG */
+        .connector {
+            text-align: center;
+            padding-top: 20px;
+            padding-bottom: 20px;
+        }
+
+        .connector-line {
+            width: 2px;
+            height: 40px;
+            background: #ccc;
+            margin: 0 auto;
+        }
+
+        .connector-arrow {
+            font-size: 22px;
+            color: #999;
+        }
+
+        .sidebar-placeholder {
+            border: 1px dashed #ccc;
+            padding: 16px;
+            text-align: center;
+            color: #999;
+        }
+    </style>
+</head>
+
+<body class="uk-background-muted">
+
+<div class="uk-container uk-margin-top">
+
+    <h1 class="uk-heading-line"><span>Systemübersicht</span></h1>
+
+    <p class="uk-text-meta">
+        Dreispaltige Darstellung aller Kombinationen aus Datenquelle → DataJob → Gerät.  
+        Details erscheinen rechts, abhängig vom ausgewählten Element.
+    </p>
+
+    <div class="uk-grid-large" uk-grid>
+
+        <!-- HAUPTBEREICH: 3 SPALTEN -->
+        <div class="uk-width-3-4">
+
+            <div swa="Present FROM /api/datajob_device_matrix">
+
+                <!-- Jede Kombination -->
+                <div class="uk-grid-small uk-child-width-1-3 uk-margin" uk-grid>
+
+                    <!-- SPALTE 1: DATENQUELLE -->
+                    <div>
+                        <div class="flow-box">
+                            <h4 class="uk-heading-bullet">Datenquelle</h4>
+
+                            {{#source_exists}}
+                                <div><span uk-icon="database"></span> {{source_name}}</div>
+                                <div class="status-ok uk-text-small">
+                                    <span uk-icon="check"></span> vorhanden
+                                </div>
+                            {{/source_exists}}
+
+                            {{^source_exists}}
+                                <div class="status-none">
+                                    <span uk-icon="minus"></span> nicht vorhanden
+                                </div>
+                            {{/source_exists}}
+                        </div>
+
+                        <!-- VISUELLE VERBINDUNG -->
+                        <div class="connector">
+                            <div class="connector-line"></div>
+                            <div class="connector-arrow">
+                                <span uk-icon="arrow-right"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SPALTE 2: DATAJOB -->
+                    <div>
+                        <div class="flow-box">
+                            <h4 class="uk-heading-bullet">DataJob</h4>
+                            <div><span uk-icon="cog"></span> {{job_name}}</div>
+                            <div class="uk-text-meta">{{job_desc}}</div>
+                        </div>
+
+                        <!-- VISUELLE VERBINDUNG -->
+                        <div class="connector">
+                            <div class="connector-line"></div>
+                            <div class="connector-arrow">
+                                <span uk-icon="arrow-right"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SPALTE 3: GERÄT -->
+                    <div>
+                        <div class="flow-box">
+                            <h4 class="uk-heading-bullet">Gerät</h4>
+                            <div><span uk-icon="server"></span> {{device_name}}</div>
+
+                            <div class="uk-margin-small-top">
+                                <span class="status-{{device_status}}">
+                                    <span uk-icon="icon: rss"></span>
+                                    {{device_status_text}}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- SEITENBEREICH: DYNAMISCHE DETAILS -->
+        <div class="uk-width-1-4">
+
+            <div class="uk-card uk-card-default uk-card-body">
+
+                <h3 class="uk-card-title">Details</h3>
+
+                <p class="uk-text-meta">
+                    Details werden dynamisch angezeigt, abhängig vom ausgewählten Element.
+                </p>
+
+                <!-- Platzhalter -->
+                <div class="sidebar-placeholder">
+                    <span uk-icon="info"></span><br>
+                    Keine Auswahl
+                </div>
+
+                <!-- Beispielhafte Struktur für spätere SWAC-Daten -->
+                <div class="uk-margin-top">
+                    <h4>Informationen</h4>
+                    <ul class="uk-list uk-list-striped">
+                        <li><strong>Name:</strong> {{detail_name}}</li>
+                        <li><strong>Typ:</strong> {{detail_type}}</li>
+                        <li><strong>Status:</strong> {{detail_status}}</li>
+                        <li><strong>Spalten:</strong> {{detail_columns}}</li>
+                    </ul>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+</body>
+</html>
