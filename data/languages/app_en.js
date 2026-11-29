@@ -682,6 +682,8 @@ var app_en = {
     job_states_unavailable: 'The current job state could not be loaded.',
     job_logs_unavailable: 'Some latest results could not be loaded.',
     job_action_failed: 'The job action failed.',
+    job_list_title: 'Jobs',
+    job_details_title: 'Jobs > Details',
     job_list_headline: 'Job List',
     job_history_loading: "Loading history …",
     job_history_empty: "There are no log entries for this job yet.",
