@@ -38,7 +38,7 @@ var app_de = {
     menu_datastat_groups: 'Datengruppen',
 
     menu_jobs: 'Jobs',
-    
+
     menu_labeling: 'Labeling',
     menu_label: 'Label',
     menu_media: 'Medien',
