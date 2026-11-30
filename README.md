@@ -75,6 +75,7 @@ Alle Optionen sind optional. Die Seite setzt nur `showWhenNoData: true` und `sta
 | `startMonth` | `'latest'` | `'latest'`, `'today'` oder `'JJJJ-MM'` |
 | `detailIntervalMinutes` / `detailIntervalChoices` | `0` / `[0, 15, 30, 60]` | Auflösung des Tagesdiagramms (0 = Originaldaten) |
 | `attributeMeta` | `{}` | Anzeigename, Einheit, Farbe je Attribut, auch `'<tabelle>.<attribut>'` |
+| `attributeFactors` | `{}` | Anzeige-Faktor je Messwert, z. B. `{inn_temp: 0.1}`; überschreibt die Temperatur-Automatik (`1` schaltet sie ab), auch `'<tabelle>.<attribut>'` |
 | `excludeAttrs`, `excludePrefixes`, `excludeSuffixes` | `null` | Spalten, die keine Messwerte sind (ersetzt die Standardliste) |
 | `timeZone` / `dataTimeZone` | `'Europe/Berlin'` / `null` | Anzeige in MEZ/MESZ; Zone für Zeitstempel ohne Zone |
 | `timeAttr` | `null` | Zeitspalte erzwingen (sonst `ts` bzw. erste timestamp-Spalte) |
@@ -84,6 +85,26 @@ Alle Optionen sind optional. Die Seite setzt nur `showWhenNoData: true` und `sta
 | `syncUrl` | `true` | Zeitraum und Auswahl in die URL schreiben |
 
 Vollständige Liste: `desc.opts` in `components/Diagramcalendar/Diagramcalendar.js` (SWAC).
+
+### Temperaturen in Zehntel (z. B. `inn_temp` = 79 → 7,9 °C)
+
+Manche Geräte speichern Temperaturen ×10. Der Kalender rechnet sie nur für die Anzeige um; die Daten
+in der Datenbank bleiben unverändert.
+
+- **Nur Temperaturen:** Einheit `°C` (aus `attributeMeta` bzw. `calendar-config.js`) oder „temp“ im
+  Namen. Feuchte, Einstrahlung usw. werden nie umgerechnet.
+- **Automatik je Messwert und Tabelle:** Min und Max über die **ganze Tabelle** (nicht je Tag oder
+  Monat). Liegt einer davon außerhalb von −30 … 60 °C, gilt Faktor 0,1, sonst 1.
+  Beispiel `rosenheim_th_asi16515`: `inn_temp` −18 … 395 → 0,1; `temp` −1 … 39 → 1.
+- **Option `attributeFactors`** überschreibt die Automatik (siehe Tabelle oben). Mit Option fragt
+  der Kalender für diesen Messwert kein Min/Max ab.
+- Die Umrechnung gilt überall: Minis, Tagesdiagramm, Ø/Min/Max, Tooltip und y-Achse. Neben dem
+  Messwert steht dann „umgerechnet ÷10“.
+- **Laufzeit:** SmartData kennt kein MIN/MAX, daher zwei Abrufe je Temperatur (sortiert, je ein
+  Datensatz), nur für die **ausgewählten** Messwerte, einmal je Sitzung und gleichzeitig mit dem
+  Monatsabruf. Gemessen am 30.11.2026 auf `rosenheim_th_asi16515` (668 749 Datensätze, kein Index
+  auf `inn_temp`): ein Messwert ≈ 1,2–1,4 s, zwei Temperaturen ≈ 2,5–2,7 s, Monatsabruf ≈ 1,6 s.
+  Wer das vermeiden will, setzt den Faktor per Option.
 
 ### Test-URLs (lokal, SmartDeveloper)
 
