@@ -17,6 +17,16 @@
             .f6-evaluation { max-width: 1440px; margin: 0 auto; }
             .f6-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
             .f6-panel { min-width: 0; }
+            .f6-evaluation #f6_map {
+                width: 100%;
+                /* Override the viewport height set inline by Worldmap2d. */
+                height: clamp(280px, 45vh, 440px) !important;
+            }
+            .f6-evaluation #f6_viewer { min-width: 0; width: 100%; }
+            .f6-evaluation #f6_viewer .swac_collage_mainimg {
+                max-height: clamp(220px, 45vh, 440px);
+            }
+            .f6-evaluation #f6_viewer .swac_collage_nav { flex-wrap: wrap; }
             .f6-placeholder {
                 min-height: 240px; padding: 1.5rem; border: 2px dashed #a7b5c1;
                 background: #f7f9fb; display: flex; flex-direction: column;
@@ -38,7 +48,7 @@
             <div class="uk-alert-primary" uk-alert>
             </div>
             <div id="f6_evaluation_panels" class="f6-grid"></div>
-            <noscript><p>Bitte JavaScript aktivieren, um die vier Platzhalter anzuzeigen.</p></noscript>
+            <noscript><p>Bitte JavaScript aktivieren, um Karte und Auswertungsbereiche anzuzeigen.</p></noscript>
         </article>
         </div>
         <div id="favs" swa="Favourites"></div>
