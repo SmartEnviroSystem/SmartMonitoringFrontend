@@ -103,7 +103,8 @@ in der Datenbank bleiben unverändert.
 - **Laufzeit:** SmartData kennt kein MIN/MAX, daher zwei Abrufe je Temperatur (sortiert, je ein
   Datensatz), nur für die **ausgewählten** Messwerte, einmal je Sitzung und gleichzeitig mit dem
   Monatsabruf. Gemessen am 30.11.2026 auf `rosenheim_th_asi16515` (668 749 Datensätze, kein Index
-  auf `inn_temp`): ein Messwert ≈ 1,2–1,4 s, zwei Temperaturen ≈ 2,5–2,7 s, Monatsabruf ≈ 1,6 s.
+  auf `inn_temp`) über `/SmartDataHELIOS`: ein Messwert ≈ 1,2–1,4 s, zwei Temperaturen ≈ 2,5–2,7 s,
+  Monatsabruf ≈ 1,6 s. Über die lokale Kopie in `/SmartData` (SmartDeveloper): 0,1–0,6 s.
   Wer das vermeiden will, setzt den Faktor per Option.
 
 ### Test-URLs (lokal, SmartDeveloper)
