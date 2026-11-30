@@ -30,6 +30,7 @@ var app_de = {
     menu_datavisus_charts: 'Diagramme',
     menu_datavisus_iconic: 'Icon-Darstellung',
     menu_datavisus_calendar: 'Diagrammkalender',
+    menu_datavisus_solarview: 'Solarview',
     
     menu_datastat: 'Datenstatistiken',
     menu_datastat_database: 'Datenbankübersicht',
@@ -118,6 +119,9 @@ var app_de = {
     data_calendar_title: 'Daten > Diagrammkalender',
     data_calendar_headline: 'Diagrammkalender',
     data_calendar_desc: 'Tagesverl&auml;ufe eines Ger&auml;ts im &Uuml;berblick. Ein Klick auf einen Tag &ouml;ffnet das Tagesdiagramm.',
+    data_solarview_title: 'Daten > Solarview',
+    data_solarview_headline: 'Solarview',
+    data_solarview_desc: 'Sonnenstand am Standort des Ger&auml;ts: berechnet und gemessen im Vergleich.',
     data_collect_title: 'Daten > Erfassung',
     data_collect_deactivated: 'Die manuelle Datenerfassung ist f&uuml;r dieses Objekt nicht aktiv.',
     data_compare_title: 'Daten > Vergleich',
@@ -534,6 +538,8 @@ var app_de = {
     func_datavisus_iconic_desc: 'Daten mit Icons darstellen.',
     func_datavisus_calendar: 'Diagrammkalender',
     func_datavisus_calendar_desc: 'Zeigt die Tagesverl&auml;ufe eines Ger&auml;ts als Monats- oder Wochenkalender.',
+    func_datavisus_solarview: 'Solarview',
+    func_datavisus_solarview_desc: 'Zeigt den Sonnenstand am Standort eines Ger&auml;ts, berechnet und gemessen.',
     
     func_datastat: 'Datenstatistiken',
     func_datastat_desc: 'Ermöglicht die Anzeige von Statistiken zu den Daten.',

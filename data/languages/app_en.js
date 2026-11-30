@@ -30,6 +30,7 @@ var app_en = {
     menu_datavisus_charts: 'Charts',
     menu_datavisus_iconic: 'Icon Display',
     menu_datavisus_calendar: 'Chart Calendar',
+    menu_datavisus_solarview: 'Solarview',
 
     menu_datastat: 'Data Statistics',
     menu_datastat_database: 'Database Overview',
@@ -119,6 +120,9 @@ var app_en = {
     data_calendar_title: 'Data > Chart Calendar',
     data_calendar_headline: 'Chart Calendar',
     data_calendar_desc: 'Daily curves of a device at a glance. Click a day to open the day chart.',
+    data_solarview_title: 'Data > Solarview',
+    data_solarview_headline: 'Solarview',
+    data_solarview_desc: 'Sun position at the location of a device: calculated and measured in comparison.',
 
     data_collect_title: 'Data > Collection',
     data_collect_deactivated: 'Manual data entry is not active for this object.',
@@ -563,6 +567,8 @@ var app_en = {
     func_datavisus_iconic_desc: 'Display data using icons.',
     func_datavisus_calendar: 'Chart calendar',
     func_datavisus_calendar_desc: 'Shows the daily curves of a device as a month or week calendar.',
+    func_datavisus_solarview: 'Solarview',
+    func_datavisus_solarview_desc: 'Shows the sun position at the location of a device, calculated and measured.',
 
     func_datastat: 'Data statistics',
     func_datastat_desc: 'Enables displaying statistics about the data.',
