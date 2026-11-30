@@ -86,6 +86,28 @@ Alle Optionen sind optional. Die Seite setzt nur `showWhenNoData: true` und `sta
 
 Vollständige Liste: `desc.opts` in `components/Diagramcalendar/Diagramcalendar.js` (SWAC).
 
+### Namen der Messwerte
+
+Der Kalender zeigt statt des Spaltennamens (z. B. `bestrahlung_solms57sh_a`) den Namen aus der
+Sprachdatei, so wie andere SWAC-Komponenten auch: `SWAC.lang.getTranslationForId(<spaltenname>)`,
+also der **Spaltenname als Schlüssel** in `data/languages/app_de.js` bzw. `app_en.js`.
+
+```js
+// app_de.js
+bestrahlung_solms57sh_a: 'Einstrahlung Sensor 57 A',
+```
+
+- Reihenfolge: `label` in `attributeMeta` der Seite → Sprachdatei → Spaltenname.
+- Die Namen stehen nur in der Sprachdatei. Einheiten, Farben und Skalengrenzen stehen in der
+  Komponente (`components/Diagramcalendar/libs/calendar-config.js`) und werden angehängt,
+  z. B. „Innentemperatur (°C)“.
+- HTML-Entities wie `&uuml;` sind erlaubt und werden für die Anzeige aufgelöst.
+- Der Schlüssel gilt für alle Tabellen mit dieser Spalte. Braucht eine Tabelle einen anderen
+  Namen, geht das über `attributeMeta` mit `'<tabelle>.<attribut>': {label: '…'}`.
+- Enthalten: die früheren Standardnamen (`inn_temp`, `co2`, `pm2_5` …), `rosenheim_th_asi16515`
+  (5 Messwerte) und `rosenheim_th_suntracker` (25 Messwerte).
+- Nach einem Sprachwechsel gelten die neuen Namen nach dem nächsten Laden der Seite.
+
 ### Temperaturen in Zehntel (z. B. `inn_temp` = 79 → 7,9 °C)
 
 Manche Geräte speichern Temperaturen ×10. Der Kalender rechnet sie nur für die Anzeige um; die Daten
