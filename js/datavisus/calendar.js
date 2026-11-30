@@ -28,5 +28,11 @@ window['calendar_options'] = {
     // With true it is shown and selects the first device from tbl_observedobject itself.
     showWhenNoData: true,
     // Start with the month of the newest data, unless ?month= is given
-    startMonth: 'latest'
+    startMonth: 'latest',
+    // Display factor per measurement (database values stay unchanged). Temperatures stored in tenths
+    // are detected automatically (min or max of the whole table outside -30 ... 60 °C -> 0.1).
+    // An entry here overrides the automatic: 0.1 forces the conversion, 1 switches it off.
+    // Keys: '<attribute>' or '<table>.<attribute>' (takes precedence), e.g.
+    // attributeFactors: {inn_temp: 0.1} or {'rosenheim_th_asi16515.inn_temp': 0.1}
+    attributeFactors: {}
 };
