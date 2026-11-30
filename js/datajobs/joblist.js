@@ -177,7 +177,7 @@ export async function createJobList(container, {
         showWhenNoData: true,
         customAfterAddSet: () => queueMicrotask(() => { if (view) render(); }),
         plugins: new Map([
-            ['TableFilter', {id: 'TableFilter', active: true}],
+            ['TableFilter', {id: 'TableFilter', active: true, caseSensitive: false, defaultMatch: 'contains'}],
             ['TableSort', {id: 'TableSort', active: true}],
             ['TableHierarchy', {
                 id: 'TableHierarchy', active: true, linear: true,
