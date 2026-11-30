@@ -146,15 +146,41 @@ in der Datenbank bleiben unverändert.
 ## Solarview
 
 Sonnenstand am Standort eines Geräts (Ticket #56): berechnet und gemessen im Vergleich.
+Aussehen, Anordnung und Bedienung wie das Mockup `solarview-concept/mockup/index.html` (Team-Repo);
+das Mockup ist die Vorlage, die Komponente liefert die echten Daten dahinter.
 
-- **Sonnenbahn (Azimut/Höhe):** gewählter Tag (Standard heute), längster, kürzester und mittlerer
-  Tag (Tagundnachtgleiche im März, Näherung), Punkt für die aktuelle Position. Die Azimut-Achse ist
-  mit Himmelsrichtungen beschriftet (N, NO, O, SO, S, SW, W, NW).
-- **Sonnenhöhe über die Zeit:** berechnete Höhe, gemessene Höhe aus Zenit-Spalten, weitere Messwerte
-  je Einheit auf eigener Achse, Clear-Sky-Kurve; Tag und Uhrzeit wählbar (Regler, „Jetzt“).
-- **Werte daneben:** berechnet: Höhe, Azimut, Auf- und Untergang, Tageslänge, Clear-Sky (Haurwitz);
-  gemessen: gewählte Messwerte zur Uhrzeit, gemessene Höhe und Abweichung zur Berechnung
-  (zur Uhrzeit und über den Tag).
+- **Auswahl:** Ort (Gerätestandort aus `tbl_location` oder „Manuelle Koordinaten …“ mit Zeitzone),
+  Datum ‹ › Heute, Uhrzeit-Regler mit Zone (z. B. „MESZ = UTC+2“), Jetzt, ▶ Tag abspielen,
+  Vergleichsbahnen, Messwerte des Geräts. Hinweise (Zeitumstellung, fehlender Standort) gelb darunter.
+- **Kennzahlen:** Sonnenhöhe, Azimut, Aufgang, wahrer Mittag, Untergang, Tageslänge, Einstrahlung
+  (erster gewählter W/m²-Messwert mit Clear-Sky) und **Höhe gemessen** mit Abweichung zur
+  Berechnung (zur Uhrzeit und über den Tag).
+- **Sonnenstandsdiagramm (polar):** Himmelsrichtungen N/O/S/W, Höhenringe, gewählter Tag mit
+  Stundenmarken, längster, kürzester und mittlerer Tag (Tagundnachtgleiche, Näherung), Sonne.
+  Kein gemessener Punkt: Der Suntracker liefert nur den Zenit, keinen Azimut.
+- **Sonnenhöhe über der Uhrzeit:** Nacht grau, Auf-/Untergang gestrichelt mit Uhrzeit, berechnete
+  Höhe, gemessene Höhe (90° − Zenit) als dunkle Punkte.
+- **Einstrahlung:** gewählte W/m²-Messwerte (Mittel je 10 min), Clear-Sky (Haurwitz), rote Punkte
+  für unplausible Werte (über 20 W/m², während die Sonne mehr als 2° unter dem Horizont steht).
+  Der Bewölkungsindex k = ghi / Clear-Sky erscheint nur bei einer Spalte `ghi` (waagerechte
+  Fläche); beim Suntracker steht stattdessen „k nur für ghi (waagerechte Fläche)“.
+- **Weitere Messwerte:** nur wenn gewählt, ein Diagramm je Einheit (z. B. °C).
+- **Vergleichstage:** Tabelle mit Aufgang, wahrem Mittag, Untergang, Mittagshöhe, Tageslänge;
+  Klick auf eine Zeile öffnet den Tag. Darunter Link zum Diagramm-Kalender des Monats.
+- In allen Zeitdiagrammen setzt Klicken oder Ziehen die Uhrzeit; der Tooltip zeigt berechnete Höhe
+  und Azimut, Messwerte und die Abweichung der gemessenen Höhe.
+- Aus dem Mockup bewusst nicht übernommen: „Sensorfehler simulieren“ (nur für Beispieldaten),
+  feste Teststandorte in der Ort-Liste, Mockup-Kopfzeile (im System die SWAC-Navigation).
+
+### Warum SVG und nicht SWAC Charts/Chart.js
+
+Die Diagramme sind wie im Mockup eigene SVG-Zeichnungen (Rechenteil in
+`components/Solarview/libs/solar-chart.js`, in Node getestet). Das **Polardiagramm** (Azimut als
+Winkel, Höhe als Abstand vom Rand, Stundenmarken an der Bahn), die **Nachtflächen** und Auf-/
+Untergangslinien auf der Zeitachse und das **Klicken/Ziehen in die Diagramme zum Setzen der
+Uhrzeit** gehen mit Chart.js nicht oder nur umständlich (eigene Plugins, eigene Projektion, eigene
+Pointer-Behandlung). Mit SVG ist das wenig Code, ohne zusätzliche Bibliothek, und sieht genauso aus
+wie das abgestimmte Mockup.
 
 ### Einbindung
 
@@ -162,7 +188,7 @@ Sonnenstand am Standort eines Geräts (Ticket #56): berechnet und gemessen im Ve
 |---|---|
 | Seite (Muster `calendar.html`) | `sites/datavisus/solarview.html` |
 | Optionen | `js/datavisus/solarview.js` (`solarview_options`, `oo_change_options`) |
-| Komponente | SWAC `components/Solarview/` (nutzt `components/Diagramcalendar/libs/` und Chart.js aus `components/Charts/libs/`) |
+| Komponente | SWAC `components/Solarview/` (nutzt `components/Diagramcalendar/libs/`; Diagramme als SVG, ohne Chart.js) |
 | Menü „Solarview“ | `base.json`: `tbl_navigationroute` id 504 (unter 500), `tbl_systemconfiguration` id 504 `func_datavisus_solarview`; `functions.json`: Funktion 504 |
 | Texte | `app_de.js`, `app_en.js`: `menu_datavisus_solarview`, `data_solarview_*`, `func_datavisus_solarview*`; Namen der Messwerte wie beim Diagrammkalender |
 
@@ -174,7 +200,8 @@ muss in bestehenden Installationen einmal per POST angelegt werden. `configurati
 ```
 
 URL-Parameter: `data_collection`, `date` (JJJJ-MM-TT), `time` (HH:MM Ortszeit), `attrs`, bei
-manueller Eingabe `lat` und `lon`. Beim Gerätewechsel bleiben `date`, `time` und `attrs` erhalten.
+manueller Eingabe `lat`, `lon` und ggf. `zone`. Beim Gerätewechsel bleiben `date`, `time` und
+`attrs` erhalten.
 
 ### Optionen (`solarview_options`)
 
@@ -185,10 +212,10 @@ manueller Eingabe `lat` und `lon`. Beim Gerätewechsel bleiben `date`, `time` un
 | `attributes` | `[]` | vorausgewählte Messwerte; leer = erste Einstrahlung (W/m²) und alle Zenit-Spalten |
 | `timeZone` / `dataTimeZone` | `'Europe/Berlin'` / `null` | Anzeige; Zone für `ts` ohne Zone (`null` = wie `timeZone`) |
 | `stepMinutes` | `10` | Punktabstand der berechneten Bahnen |
-| `timeStep` | `5` | Schrittweite des Uhrzeit-Reglers |
-| `showCompare` | `true` | Vergleichstage anzeigen |
-| `clearSky` | `true` | Clear-Sky-Einstrahlung anzeigen |
+| `interval` | `10` | Mittelwert der Messwerte je Minuten in den Diagrammen (0 = Originalwerte) |
+| `showCompare` | `true` | Vergleichsbahnen anzeigen |
 | `attributeMeta` | `{}` | Einheit, Farbe, Name je Messwert (wie beim Kalender) |
+| `calendarPageUrl` | `'calendar.html'` | Ziel des Links zum Diagramm-Kalender (`null` = kein Link) |
 | `sunSource` | `'local'` | Quelle des Sonnenstands; später `'smartphysics'` |
 
 ### Standort
@@ -203,7 +230,18 @@ Der Standort kommt aus `tbl_location`, nie aus dem Code. Reihenfolge:
 Suntracker: `tbl_location` id 206 „TH Rosenheim - suntracker“, Länge 12.107941, Breite 47.866918
 (in `/SmartDataHELIOS`). Dort greift Schritt 2, weil die Verknüpfung nicht stimmt (siehe Offene
 Fragen). In der lokalen `/SmartData` (SmartDeveloper) fehlt id 206; für den Test wird sie per POST
-angelegt.
+angelegt. **Wichtig:** SmartData nimmt die Koordinaten beim POST nur als WKT-Text
+`"POINT Z(länge breite höhe)"` an, nicht als GeoJSON-Objekt (beim Lesen kommt GeoJSON zurück;
+die Komponente versteht beides):
+
+```powershell
+$sd = "http://localhost:8080/SmartData/smartdata/records"
+Invoke-RestMethod -Method Post -Uri "$sd/tbl_location?storage=smartmonitoring" -ContentType "application/json; charset=utf-8" -Body '[{"id": 206, "name": "TH Rosenheim - suntracker", "coordinates": "POINT Z(12.107941 47.866918 0)"}]'
+Invoke-RestMethod -Method Post -Uri "$sd/tbl_location_join_oo?storage=smartmonitoring" -ContentType "application/json; charset=utf-8" -Body '[{"id": 206, "oo_id": 10, "loc_id": 206}]'
+```
+
+Entfernen (zuerst die Verknüpfung, **immer mit `/206`**; ohne id löscht SmartData alle Einträge):
+`DELETE $sd/tbl_location_join_oo/206?storage=smartmonitoring`, dann `DELETE $sd/tbl_location/206?storage=smartmonitoring`.
 
 ### Zeit und Messwerte
 
