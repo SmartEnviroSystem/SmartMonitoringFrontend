@@ -142,3 +142,123 @@ in der Datenbank bleiben unverändert.
   Vorteil: „Aktualisieren“ würde neue Menüeinträge wie Route 503 in bestehenden Installationen
   selbst ergänzen, ohne manuellen POST. Nachteil: Das ändert das Setup-Verhalten für alle
   Installationen; dort absichtlich gelöschte Menüeinträge würden beim Aktualisieren wieder angeboten.
+
+## Solarview
+
+Sonnenstand am Standort eines Geräts (Ticket #56): berechnet und gemessen im Vergleich.
+
+- **Sonnenbahn (Azimut/Höhe):** gewählter Tag (Standard heute), längster, kürzester und mittlerer
+  Tag (Tagundnachtgleiche im März, Näherung), Punkt für die aktuelle Position. Die Azimut-Achse ist
+  mit Himmelsrichtungen beschriftet (N, NO, O, SO, S, SW, W, NW).
+- **Sonnenhöhe über die Zeit:** berechnete Höhe, gemessene Höhe aus Zenit-Spalten, weitere Messwerte
+  je Einheit auf eigener Achse, Clear-Sky-Kurve; Tag und Uhrzeit wählbar (Regler, „Jetzt“).
+- **Werte daneben:** berechnet: Höhe, Azimut, Auf- und Untergang, Tageslänge, Clear-Sky (Haurwitz);
+  gemessen: gewählte Messwerte zur Uhrzeit, gemessene Höhe und Abweichung zur Berechnung
+  (zur Uhrzeit und über den Tag).
+
+### Einbindung
+
+| Teil | Datei |
+|---|---|
+| Seite (Muster `calendar.html`) | `sites/datavisus/solarview.html` |
+| Optionen | `js/datavisus/solarview.js` (`solarview_options`, `oo_change_options`) |
+| Komponente | SWAC `components/Solarview/` (nutzt `components/Diagramcalendar/libs/` und Chart.js aus `components/Charts/libs/`) |
+| Menü „Solarview“ | `base.json`: `tbl_navigationroute` id 504 (unter 500), `tbl_systemconfiguration` id 504 `func_datavisus_solarview`; `functions.json`: Funktion 504 |
+| Texte | `app_de.js`, `app_en.js`: `menu_datavisus_solarview`, `data_solarview_*`, `func_datavisus_solarview*`; Namen der Messwerte wie beim Diagrammkalender |
+
+Wie beim Kalender ergänzt „Aktualisieren“ im Setup nur `tbl_systemconfiguration` 504, die Route 504
+muss in bestehenden Installationen einmal per POST angelegt werden. `configuration.js` bleibt unverändert.
+
+```html
+<div id="solarview" swa="Solarview FROM {{data_collection}} OPTIONS solarview_options"></div>
+```
+
+URL-Parameter: `data_collection`, `date` (JJJJ-MM-TT), `time` (HH:MM Ortszeit), `attrs`, bei
+manueller Eingabe `lat` und `lon`. Beim Gerätewechsel bleiben `date`, `time` und `attrs` erhalten.
+
+### Optionen (`solarview_options`)
+
+| Option | Standard | Bedeutung |
+|---|---|---|
+| `locationIds` | `{}` | `tbl_location.id` je Tabelle oder Geräte-ID, z. B. `{rosenheim_th_suntracker: 206}` (keine Koordinaten im Code) |
+| `sunAttributes` | `{}` | Art einer Spalte: `'zenith'` (Höhe = 90° − Wert), `'elevation'` oder `'none'`; ohne Eintrag gelten Spalten mit „zenith“/„zenit“ im Namen als Zenit |
+| `attributes` | `[]` | vorausgewählte Messwerte; leer = erste Einstrahlung (W/m²) und alle Zenit-Spalten |
+| `timeZone` / `dataTimeZone` | `'Europe/Berlin'` / `null` | Anzeige; Zone für `ts` ohne Zone (`null` = wie `timeZone`) |
+| `stepMinutes` | `10` | Punktabstand der berechneten Bahnen |
+| `timeStep` | `5` | Schrittweite des Uhrzeit-Reglers |
+| `showCompare` | `true` | Vergleichstage anzeigen |
+| `clearSky` | `true` | Clear-Sky-Einstrahlung anzeigen |
+| `attributeMeta` | `{}` | Einheit, Farbe, Name je Messwert (wie beim Kalender) |
+| `sunSource` | `'local'` | Quelle des Sonnenstands; später `'smartphysics'` |
+
+### Standort
+
+Der Standort kommt aus `tbl_location`, nie aus dem Code. Reihenfolge:
+
+1. Verknüpfung `tbl_location_join_oo` des Geräts (gültig laut `valid_from`/`valid_until`)
+2. `tbl_location` mit demselben Namen wie das Gerät
+3. Option `locationIds`
+4. sonst Eingabe von Breite und Länge auf der Seite (`?lat=…&lon=…`)
+
+Suntracker: `tbl_location` id 206 „TH Rosenheim - suntracker“, Länge 12.107941, Breite 47.866918
+(in `/SmartDataHELIOS`). Dort greift Schritt 2, weil die Verknüpfung nicht stimmt (siehe Offene
+Fragen). In der lokalen `/SmartData` (SmartDeveloper) fehlt id 206; für den Test wird sie per POST
+angelegt.
+
+### Zeit und Messwerte
+
+`ts` im Suntracker ist **deutsche Ortszeit ohne Zone** (bestätigt über `unixtime`: `ts`
+2026-07-15T08:00:00 = 06:00 UTC). Solarview liest `ts` wie der Diagrammkalender als `Europe/Berlin`
+(`dataTimeZone`). Vergleich mit echten Werten vom 15.07.2026 (`zenith_solms57sh_a`, Höhe = 90° − Zenit):
+
+| Uhrzeit | gemessen | berechnet | Abweichung | `ts` als UTC gelesen |
+|---|---|---|---|---|
+| 08:00 | 23,26° | 22,76° | +0,50° | −19,43° |
+| 12:00 | 59,99° | 59,36° | +0,62° | −2,28° |
+| 14:00 | 63,31° | 62,26° | +1,05° | +15,12° |
+| 18:00 | 31,01° | 28,59° | +2,41° | +22,02° |
+
+Über den Tag (Sonne über 5°): Ø 1,25°, max. 2,78°. Die Abweichung wächst zum Nachmittag; Ursache
+offen (Ausrichtung des Trackers, Mittelungsintervall oder Zeitbezug des Werts).
+
+Die Clear-Sky-Kurve (Haurwitz) gilt für eine **waagerechte** Fläche. Der Suntracker misst auf eine
+der Sonne zugewandte Fläche; der Vergleich ist daher nur grob.
+
+### Später: Berechnung auf dem Server (SmartPhysics)
+
+`components/Solarview/libs/sun-provider.js` hat dieselbe Schnittstelle wie die geplante REST-API
+(`solarview-concept/API.md` im Team-Repo): `position`, `path`, `compare`, `times` mit denselben
+Feldnamen (`elevationDeg`, `azimuthDeg`, `compass`, `sunTimes`, `paths`; Zeiten als ISO 8601 mit
+Versatz). Heute rechnet `createLocalProvider()` mit SunCalc im Browser. Für SmartPhysics reicht ein
+`createRemoteProvider('/SmartPhysics/smartphysics/')`, der dieselben Methoden per `GET /sun/…`
+füllt, und die Option `sunSource: 'smartphysics'`; an der Komponente ändert sich nichts. Die
+Abweichung gemessen/berechnet wird aus den Bahnpunkten interpoliert, braucht also auch dann nur eine
+Anfrage je Tag.
+
+### SunCalc: Prüfung (Abhängigkeiten und Stabilität)
+
+| Punkt | Befund (geprüft am 30.11.2026) |
+|---|---|
+| Version | **2.1.4** (npm `suncalc`, veröffentlicht 10.11.2026), Datei `components/Solarview/libs/vendor/suncalc.js` = `suncalc.cjs` aus dem Paket, unverändert |
+| Prüfsumme | SHA-256 `3d561e863be9f567d607960cfa34e203fb848364fedba2fe3899199959dd0165`; Tarball-Integrität mit der npm-Registry abgeglichen; der Test prüft die Datei bei jedem Lauf |
+| Lizenz | BSD-2-Clause, © 2026 Volodymyr Agafonkin (`SUNCALC-LICENSE.txt`); in `package.json` fehlt das Feld `license`, die LICENSE-Datei liegt bei |
+| Abhängigkeiten | **keine** (weder `dependencies` noch `peerDependencies`); eine Datei, 17 KB, kein Build |
+| Letzte Änderung | 2.1.4 am 10.11.2026; 2.1.3 und 2.1.4 ändern nur `getTimes` (Auf-/Untergang am Rand des Kalendertags) |
+| Stabilität | Version 2 erst seit 18.06.2026, seitdem **8 Versionen** (2.0.0 bis 2.1.4), ein Betreuer. Darum fest eingebundene Version mit Prüfsumme statt automatischer Updates; ein Update nur mit erneutem Genauigkeitstest. |
+| Genauigkeit | gegen die NOAA-Portierung des Java-Rechners, 5 Orte, 5 Tage, stündlich (262 Punkte, Sonne über 2°): Höhe max. **0,0133°**, Azimut max. **0,0336°**, Auf- und Untergang max. **3 s** (46 Ereignisse). Minden 21.06. 12:00: Aufgang/Untergang 05:02:26/21:49:52 wie Java. |
+| Nicht enthalten | Deklination, Stundenwinkel, Zeitgleichung (liefert SunCalc nicht; der Java-Rechner/SmartPhysics schon) |
+
+### Test-URLs (lokal, SmartDeveloper)
+
+- Suntracker am 15.07.2026 um 14:00: <http://localhost:8080/SmartMonitoringFrontend/sites/datavisus/solarview.html?data_collection=rosenheim_th_suntracker&date=2026-07-15&time=14:00>
+- Zeitumstellung (23-h-Tag): `…&date=2026-03-29&time=03:30`
+- ohne Standort in `tbl_location`: `…&lat=47.866918&lon=12.107941`
+
+### Offene Fragen
+
+- **HELIOS: Verknüpfung des Suntrackers falsch.** In `/SmartDataHELIOS` verbindet
+  `tbl_location_join_oo` den Standort 206 mit `oo_id` 206, das Gerät „TH Rosenheim - suntracker“ hat
+  aber id 13; für `oo_id` 13 gibt es keine Verknüpfung. Solarview findet den Standort trotzdem über
+  den gleichen Namen (Schritt 2). Nicht geändert, bitte mit dem Betreuer klären.
+- Ursache der wachsenden Abweichung gemessen/berechnet am Nachmittag (bis 2,8° am 15.07.2026).
+- Clear-Sky-Modell für eine nachgeführte Fläche (statt Haurwitz für die Waagerechte).
