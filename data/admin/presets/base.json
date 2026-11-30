@@ -641,6 +641,14 @@
                             "active": true
                         },
                         {
+                            "id": 504,
+                            "name": "menu_datavisus_solarview",
+                            "rfrom": "*",
+                            "rto": "datavisus/solarview.html",
+                            "parent": 500,
+                            "active": true
+                        },
+                        {
                             "id": 600,
                             "name": "menu_datastat",
                             "rfrom": "*",
@@ -1044,6 +1052,11 @@
                         {
                             "id": 503,
                             "ckey": "func_datavisus_calendar",
+                            "active": false
+                        },
+                        {
+                            "id": 504,
+                            "ckey": "func_datavisus_solarview",
                             "active": false
                         },
                         {
