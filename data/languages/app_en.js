@@ -713,6 +713,48 @@ ar_app_en = {
 
     appName: "",
 
-    total_km: "Total kilometers"
+    total_km: "Total kilometers",
+
+    // Measurements: column name as key (SWAC: getTranslationForId), e.g. for the chart calendar.
+    // Units are not here but in the component (Diagramcalendar: libs/calendar-config.js).
+    inn_temp: 'Inside temperature',
+    temp1: 'Temperature 1',
+    temp2: 'Temperature 2',
+    temp3: 'Temperature 3',
+    inn_hum: 'Inside humidity',
+    inn_pres: 'Inside air pressure',
+    co2: 'CO₂',
+    pm2_5: 'Particulate matter PM2.5',
+    pm10_0: 'Particulate matter PM10',
+    temp: 'Temperature',
+    humidity: 'Humidity',
+    irradiation: 'Irradiance',
+    rain: 'Rain (flag)',
+    // rosenheim_th_suntracker (sensors SOLMS80SH A/B and SOLMS57SH A)
+    bestrahlung_solms80sh_a: 'Irradiance sensor 80 A',
+    bestrahlung_solms80sh_b: 'Irradiance sensor 80 B',
+    bestrahlung_solms57sh_a: 'Irradiance sensor 57 A',
+    bestrahlung_unkorrigiert_solms80sh_a: 'Irradiance uncorrected sensor 80 A',
+    bestrahlung_unkorrigiert_solms80sh_b: 'Irradiance uncorrected sensor 80 B',
+    bestrahlung_unkorrigiert_solms57sh_a: 'Irradiance uncorrected sensor 57 A',
+    temp_solms80sh_a: 'Temperature sensor 80 A',
+    temp_solms80sh_b: 'Temperature sensor 80 B',
+    temp_solms57sh_a: 'Temperature sensor 57 A',
+    inn_temp_solms80sh_a: 'Inside temperature sensor 80 A',
+    inn_temp_solms80sh_b: 'Inside temperature sensor 80 B',
+    inn_temp_solms57sh_a: 'Inside temperature sensor 57 A',
+    inn_hum_solms80sh_a: 'Inside humidity sensor 80 A',
+    inn_hum_solms80sh_b: 'Inside humidity sensor 80 B',
+    inn_hum_solms57sh_a: 'Inside humidity sensor 57 A',
+    neigungswinkel_ost_west_solms80sh_a: 'Tilt east-west sensor 80 A',
+    neigungswinkel_ost_west_solms80sh_b: 'Tilt east-west sensor 80 B',
+    neigungswinkel_ost_west_solms57sh_a: 'Tilt east-west sensor 57 A',
+    neigungswinkel_nord_sued_solms80sh_a: 'Tilt north-south sensor 80 A',
+    neigungswinkel_nord_sued_solms80sh_b: 'Tilt north-south sensor 80 B',
+    neigungswinkel_nord_sued_solms57sh_a: 'Tilt north-south sensor 57 A',
+    zenith_solms57sh_a: 'Zenith angle sensor 57 A',
+    spannungssignal_solms80sh_a: 'Voltage signal sensor 80 A',
+    spannungssignal_solms80sh_b: 'Voltage signal sensor 80 B',
+    spannungssignal_solms57sh_a: 'Voltage signal sensor 57 A'
 };
 export default app_en;
