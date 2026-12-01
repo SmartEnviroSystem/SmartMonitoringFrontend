@@ -385,7 +385,10 @@ export async function createJobList(container, {
             if (refreshPromise) await refreshPromise;
             await refresh();
         } catch (error) {
-            actionError = text('job_action_failed') + ' ' + error.message;
+            const detail = typeof error === 'string' ? error : error?.message
+                || (typeof error?.status === 'number' ? 'HTTP ' + error.status : '');
+            actionError = [text('job_action_failed'), detail].filter(Boolean).join(' ');
+            console.error('Joblist: action failed.', error);
             if (refreshPromise) await refreshPromise;
             await refresh();
         } finally {

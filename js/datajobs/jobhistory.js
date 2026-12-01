@@ -9,7 +9,7 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
     };
     const info = key => node('p', text(key));
     const showError = (target, error, retry) => {
-        const message = node('p', text('job_history_failed') + ' ' + (error?.message || String(error)), 'uk-alert-danger');
+        const message = node('p', [text('job_history_failed'), errorDetails(error)].filter(Boolean).join(' '), 'uk-alert-danger');
         const button = node('button', text('job_history_retry'), 'uk-button uk-button-default uk-button-small');
         button.type = 'button';
         button.addEventListener('click', retry);
@@ -217,4 +217,16 @@ export function createHistoryLoader({smartdataurl, apiBase, storage, collection,
         },
         replay
     };
+}
+
+/** SWAC may reject with a string or a Response rather than an Error. */
+function errorDetails(error) {
+    if (typeof error === 'string') return error.trim();
+    if (Array.isArray(error)) return error.map(errorDetails).filter(Boolean).join('; ');
+    if (typeof error?.message === 'string' && error.message.trim()) return error.message;
+    if (Array.isArray(error?.errors)) return errorDetails(error.errors);
+    if (typeof error?.error === 'string') return error.error;
+    if (typeof error?.status === 'number')
+        return ['HTTP', error.status, error.statusText].filter(value => value != null && value !== '').join(' ');
+    return '';
 }
