@@ -3,16 +3,22 @@ import Model from '/SWAC/swac/Model.js';
 
 // Anomaly overview: checks all numeric columns of the selected devices at
 // SmartDataLyser and shows the result as categorical Heatmap.
-var overviewOptions = {
+// Other pages reuse it with window.overview_page_options (e.g. data availability).
+var overviewOptions = Object.assign({
     sourceId: 'overview_source',
     gridId: 'overview_grid',
     lyserUrl: '/SmartDataLyser/smartdatalyser/anomaly/overview',
     smartdataUrl: '/SmartData',
     storage: 'smartmonitoring',
+    // Page opened on a click on a cell, null disables the click
     detailPage: 'anomalies.html',
     numericTypes: ['int2', 'int4', 'int8', 'float4', 'float8', 'numeric', 'decimal'],
-    excludedAttributes: ['id', 'oo_id', 'pos_accuracy', 'pos_altitude_accuracy', 'pos_heading', 'pos_speed']
-};
+    excludedAttributes: ['id', 'oo_id', 'pos_accuracy', 'pos_altitude_accuracy', 'pos_heading', 'pos_speed'],
+    // Categories shown in the Heatmap, gets getText for the translations
+    categories: getCategories,
+    // Heatmap value of a category from SmartDataLyser: null = normal, undefined = no data
+    cellCategory: category => category === 'normal' ? null : category === 'nodata' ? undefined : category
+}, window.overview_page_options || {});
 
 // Last result, needed to open the details of a clicked cell
 var overviewState = {
@@ -87,18 +93,13 @@ function bucketLabel(value, bucket) {
 async function renderGrid(result, names) {
     let labels = result.buckets.map(value => bucketLabel(value, result.bucket));
     overviewState = {buckets: result.buckets, labels: labels, start: result.start, end: result.end, cells: {}};
-    // Heatmap categories: null = normal, undefined = no data. The key is always set,
+    // The key is always set, also for no data (undefined),
     // otherwise the Heatmap drops periods in which no device has data.
     let rows = result.rows.map(function (row) {
         overviewState.cells[row.id] = row.cells;
         let set = {id: row.id, name: names[row.id] || row.name};
         row.cells.forEach(function (cell, index) {
-            if (cell.category === 'normal')
-                set[labels[index]] = null;
-            else if (cell.category === 'nodata')
-                set[labels[index]] = undefined;
-            else
-                set[labels[index]] = cell.category;
+            set[labels[index]] = overviewOptions.cellCategory(cell.category);
         });
         return set;
     });
@@ -110,7 +111,7 @@ async function renderGrid(result, names) {
     // the old columns and values would stay
     delete Model.store.overview_grid_data;
     window.overview_grid_data = rows;
-    window.overview_grid_options = {mode: 'categories', categories: getCategories(), attributeOrder: labels};
+    window.overview_grid_options = {mode: 'categories', categories: overviewOptions.categories(getText), attributeOrder: labels};
     let requestor = document.createElement('div');
     requestor.id = overviewOptions.gridId;
     requestor.setAttribute('swa', 'Heatmap FROM overview_grid_data OPTIONS overview_grid_options');
@@ -163,7 +164,7 @@ async function createOverview(event) {
 function openDetails(event) {
     let index = overviewState.labels.indexOf(event.detail.attribute);
     let cell = (overviewState.cells[event.detail.set.id] || [])[index];
-    if (!cell || !cell.attribute)
+    if (!overviewOptions.detailPage || !cell || !cell.attribute)
         return;
     let params = new URLSearchParams({
         oo_id: event.detail.set.id,

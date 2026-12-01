@@ -26,6 +26,7 @@ ar_app_en = {
     menu_data_analysis_anomalies: 'Anomalies',
     menu_data_analysis_heatmap: 'Heatmap',
     menu_data_analysis_samplingrate: 'Sampling rate',
+    menu_data_analysis_availability: 'Data availability',
     samplingrate_show: 'Show',
     menu_data_pipelines: 'Data Pipelines',
     menu_datamap: 'Data Map',
@@ -243,6 +244,13 @@ ar_app_en = {
     data_overview_outlier: 'Outlier',
     data_overview_jump: 'Jump',
     data_overview_missing: 'Missing values',
+
+    data_availability_title: 'Data > Data availability',
+    data_availability_headline: 'Data availability',
+    data_availability_desc: 'Shows per period whether the selected devices delivered values, have a gap or no data at all.',
+    data_availability_execute: 'Show availability',
+    data_availability_available: 'Data available',
+    data_availability_missing: 'Gap',
 
     data_list_title: 'Data > List',
     data_list_desc: 'Here you see the list of available data for the selected object.',
