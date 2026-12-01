@@ -1,5 +1,5 @@
 import ViewHandler from '/SWAC/swac/ViewHandler.js';
-import {createJobHistory, formatDuration, errorDescription} from './jobhistory.js';
+import {createJobHistory, createHistoryLoader, formatDuration, errorDescription} from './jobhistory.js';
 
 /** Mount into an empty, uniquely named container after swac_components_complete.
  * The source supplies job definitions; SmartDataJobs supplies their live state.
@@ -157,20 +157,15 @@ export async function createJobList(container, {
         return current(record)?.state === 'running' && current(record)?.stoppable === true;
     }
 
+    const historyLoader = createHistoryLoader({
+        smartdataurl, apiBase, storage, collection,
+        headers: () => view.options.fromHeaders, text
+    });
     const showHistory = createJobHistory(history, {
         text, resultState, resultLabel, lastOutcome,
         resultMessage: log => resultMessage(log, text),
         names: id => rows().find(row => String(row.swac_dataset.id) === String(id))?.swac_dataset.name || '#' + id,
-        replay: chainrunid => request('replay', null, {chainrunid, dryrun: true}),
-        loadLogs: async (attribute, value, size) => {
-            const source = await window.swac.Model.load({
-                fromName: collection + '_log',
-                fromWheres: {storage, filter: attribute + ',eq,' + value, order: 'ts,DESC', size},
-                fromHeaders: view.options.fromHeaders, reloadInterval: 1
-            });
-            return source.getSets().filter(log => log && String(log[attribute]) === String(value))
-                .sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts) || Number(b.id) - Number(a.id)).slice(0, size);
-        }
+        ...historyLoader
     });
     window[list.id + '_options'] = {
         rowHover: true,
@@ -265,18 +260,8 @@ export async function createJobList(container, {
     async function latestLog(id, runtime) {
         const hint = runtime.lastlog?.[0];
         if (hint && Object.hasOwn(hint, 'result')) return hint;
-        const source = await window.swac.Model.load({
-            fromName: collection + '_log',
-            fromWheres: {storage, filter: 'datajob_id,eq,' + id, order: 'ts,DESC', size: 1},
-            fromHeaders: view.options.fromHeaders,
-            reloadInterval: refreshInterval > 0 ? refreshInterval : 1000
-        });
-        // Model returns a cached sparse source, potentially containing older logs.
-        return source.getSets().filter(Boolean).reduce((latest, log) => {
-            if (!latest) return log;
-            const delta = Date.parse(log.ts) - Date.parse(latest.ts);
-            return delta > 0 || (delta === 0 && Number(log.id) > Number(latest.id)) ? log : latest;
-        }, null);
+        const logs = await historyLoader.loadLogs('datajob_id', id, 1);
+        return logs[0] || null;
     }
     function refresh() {
         if (!refreshPromise)

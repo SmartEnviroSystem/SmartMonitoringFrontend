@@ -8,6 +8,13 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
         return element;
     };
     const info = key => node('p', text(key));
+    const showError = (target, error, retry) => {
+        const message = node('p', text('job_history_failed') + ' ' + (error?.message || String(error)), 'uk-alert-danger');
+        const button = node('button', text('job_history_retry'), 'uk-button uk-button-default uk-button-small');
+        button.type = 'button';
+        button.addEventListener('click', retry);
+        target.replaceChildren(message, button);
+    };
     const table = (headings, rows) => {
         const element = node('table', null, 'uk-table uk-table-small uk-table-divider');
         const heading = element.appendChild(node('thead')).appendChild(node('tr'));
@@ -21,7 +28,9 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
                 else cell.textContent = value ?? '—';
             });
         });
-        return element;
+        const wrapper = node('div', null, 'uk-overflow-auto');
+        wrapper.appendChild(element);
+        return wrapper;
     };
     const snapshot = log => {
         const details = node('details');
@@ -73,13 +82,13 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
                     return [step.step, names(step.datajob_id), actions[step.action] ? text(actions[step.action]) : step.action];
                 })));
         } catch (error) {
-            target.replaceChildren(node('p', text('job_action_failed') + ' ' + error.message, 'uk-alert-danger'));
+            showError(target, error, () => preview(chainrunid, button, target));
         } finally {
             button.disabled = false;
         }
     }
 
-    return async record => {
+    const show = async record => {
         const current = ++generation;
         host.replaceChildren(info('job_history_loading'));
         try {
@@ -99,8 +108,8 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
                     + (log.chainrunid || text('job_history_legacy'))));
                 const content = details.appendChild(node('div'));
                 let loaded = false;
-                details.addEventListener('toggle', async () => {
-                    if (!details.open || loaded) return;
+                const loadRun = async () => {
+                    if (loaded) return;
                     loaded = true;
                     content.replaceChildren(info('job_history_loading'));
                     try {
@@ -108,7 +117,7 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
                         if (current !== generation) return;
                         runs.sort((a, b) => Number(a.step ?? 0) - Number(b.step ?? 0)
                             || Date.parse(a.ts) - Date.parse(b.ts) || Number(a.id) - Number(b.id));
-                        content.replaceChildren(renderLogs(runs));
+                        content.replaceChildren(runs.length ? renderLogs(runs) : info('job_history_empty'));
                         if (runs.length >= 1000) content.appendChild(info('job_history_steps_limit'));
                         if (log.chainrunid) {
                             const button = content.appendChild(node('button', text('job_history_preview'), 'uk-button uk-button-default uk-button-small'));
@@ -118,15 +127,21 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
                         }
                     } catch (error) {
                         loaded = false;
-                        content.replaceChildren(node('p', text('job_action_failed') + ' ' + error.message, 'uk-alert-danger'));
+                        showError(content, error, loadRun);
                     }
-                });
+                };
+                details.addEventListener('toggle', () => { if (details.open) loadRun(); });
+                if (group === groups.values().next().value) {
+                    details.open = true;
+                    loadRun();
+                }
             }
         } catch (error) {
             if (current === generation)
-                host.replaceChildren(node('p', text('job_action_failed') + ' ' + error.message, 'uk-alert-danger'));
+                showError(host, error, () => show(record));
         }
     };
+    return show;
 }
 
 export function formatDuration(value) {
@@ -138,4 +153,68 @@ export function formatDuration(value) {
 export function errorDescription(log, text) {
     const classes = ['network', 'http_4xx', 'http_5xx', 'timeout', 'exec', 'misconfigured', 'dependency', 'internal'];
     return log?.errorclass ? (classes.includes(log.errorclass) ? text('job_error_' + log.errorclass) : String(log.errorclass)) : '';
+}
+
+/** Read raw records: history does not need SWAC observers or a sparse, cached source. */
+export function createHistoryLoader({smartdataurl, apiBase, storage, collection, headers, text, timeout = 15000}) {
+    const read = async url => {
+        const controller = new AbortController();
+        let timer;
+        try {
+            const pending = (async () => {
+                const response = await fetch(url, {credentials: 'include', cache: 'no-store',
+                    headers: headers?.() ?? {}, signal: controller.signal});
+                let body;
+                try { body = await response.json(); }
+                catch {
+                    throw new Error(response.ok ? text('job_history_invalid_response') : 'HTTP ' + response.status);
+                }
+                if (!response.ok || body?.errors?.length) {
+                    const errors = Array.isArray(body?.errors) ? body.errors.join('; ') : body?.errors;
+                    throw new Error(errors || 'HTTP ' + response.status);
+                }
+                return body;
+            })();
+            // Bound the entire request, including reading/parsing the response body.
+            const deadline = new Promise((_, reject) => {
+                timer = setTimeout(() => {
+                    controller.abort();
+                    reject(new Error(text('job_history_timeout')));
+                }, timeout);
+            });
+            return await Promise.race([pending, deadline]);
+        } finally {
+            clearTimeout(timer);
+        }
+    };
+    const replay = async chainrunid => {
+        const url = new URL('replay', new URL(apiBase.endsWith('/') ? apiBase : apiBase + '/', window.location.href));
+        for (const [key, val] of Object.entries({smartdataurl, storage, collection, chainrunid, dryrun: true}))
+            url.searchParams.set(key, val);
+        return read(url);
+    };
+    return {
+        loadLogs: async (attribute, value, size) => {
+            if (attribute === 'chainrunid') {
+                // The read-only plan includes the full run history and binds UUIDs correctly.
+                const body = await replay(value);
+                if (!Array.isArray(body.plan?.runs)) throw new Error(text('job_history_invalid_response'));
+                return body.plan.runs.filter(log => log && String(log.chainrunid) === String(value))
+                    .sort((a, b) => Number(a.step ?? 0) - Number(b.step ?? 0)
+                        || Date.parse(a.ts) - Date.parse(b.ts) || Number(a.id) - Number(b.id)).slice(0, size);
+            }
+            const base = smartdataurl.endsWith('/') ? smartdataurl : smartdataurl + '/';
+            const url = new URL('smartdata/records/' + encodeURIComponent(collection + '_log'),
+                new URL(base, window.location.href));
+            for (const [key, val] of Object.entries({storage, filter: attribute + ',eq,' + value, order: 'ts,DESC', size}))
+                url.searchParams.set(key, val);
+            const body = await read(url);
+            const records = Array.isArray(body) ? body : body?.records;
+            if (!Array.isArray(records) && !(body && Object.hasOwn(body, 'records') && records === null))
+                throw new Error(text('job_history_invalid_response'));
+            return (records || []).filter(log => log && String(log[attribute]) === String(value))
+                .sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts) || Number(b.id) - Number(a.id)).slice(0, size);
+        },
+        replay
+    };
 }
