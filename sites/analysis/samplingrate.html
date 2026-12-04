@@ -1,0 +1,262 @@
+
+<!DOCTYPE html>
+<html lang="de">
+    <head>
+        <title>Datenanalyse &gt; Samplingrate</title>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <link rel="icon" type="image/png" sizes="32x32" href="../../files/icons/32x32.png">
+        <link rel="stylesheet" href="../../css/global.css">
+        <link rel="stylesheet" href="/SWAC/swac/libs/uikit/css/uikit.min.css">
+        <script src="/SWAC/swac/libs/uikit/js/uikit.min.js"></script>
+        <script src="/SWAC/swac/libs/uikit/js/uikit-icons.min.js"></script>
+        <script src="/SWAC/swac/swac.js" type="module"></script>
+        <script src="../../js/analysis/samplingrate.js"></script>
+        <link rel="stylesheet" href="../../customisations/global.css">
+    </head>
+    <body>
+        <nav id="main_navigation" class="swac_navigation_head" swa="Navigation FROM tbl_navigationroute WHERE filter=active,eq,true AND order=id,ASC"></nav>
+        <div id="userform" swa="User"></div>
+        <div id="translate" swa="Translator FROM ../../data/languages/translations.json"></div>
+        <article class="uk-article">
+            <h1>Samplingrate</h1>
+	    <p>Zeigt die Messabstände der einzelnen Zeitmessungen an.</p>
+	    <p>Die Anzeige zeigt die Messabstände in Sekunden an.</p>
+	    <h2>Information</h2>
+	    <p>Je höher oder tiefer ein Punkt vom voherigem Messpunkt entfernt ist, desto weiter oder näher ist dieser vom voherigem entfernt.</p>
+	    <p>Mehrere Punkte in einer Linie deuten auf eine gleichmäßige Messung hin, die in gleichen Abständen erfolgt ist.</p>
+            <!-- Device and period, see SWAC component Dataselect -->
+            <form id="samplingrate_form" class="uk-form-stacked uk-margin" autocomplete="off">
+                <div id="samplingrate_source" swa="Dataselect FROM tbl_observedobject WHERE filter=data_collection,nis AND order=name,ASC" required></div>
+                <button type="submit" class="uk-button uk-button-primary uk-margin-top" swac_lang="samplingrate_show">Show</button>
+            </form>
+            <p id="samplingrate_status" role="status"></p>
+            <div id="samplingrate_chart" swa="Charts WHERE filter=ts,ge,{{start}} AND filter=ts,le,{{end}} AND filter=oo_id,neoeq,{{oo_id}} AND order=ts,ASC"></div>
+        </article>
+        <div id="favs" swa="Favourites"></div>
+    </body>
+=======
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>SmartMonitoring - Sampling Rate</title>
+
+    <link rel="stylesheet"
+          href="/SWAC/swac/libs/uikit/css/uikit.min.css">
+
+    <script src="/SWAC/swac/libs/uikit/js/uikit.min.js"></script>
+
+    <script>
+
+        function loadSamplingRate() {
+
+            const present = document.getElementById(
+                'samplingrate_present'
+            );
+
+            const status = document.getElementById(
+                'samplingrate_status'
+            );
+
+            // 1. Vorhandene Present-Komponente verwenden
+            const component = present?.swac_comp;
+
+            if (!component) {
+                return;
+            }
+
+            try {
+
+                // 2. Datenquelle der Komponente ermitteln
+                const sources = Object.keys(component.data);
+
+                const sourceName =
+                    component.options.fromName || sources[0];
+
+                const source = component.data[sourceName];
+
+                if (!source) {
+                    throw new Error(
+                        'Keine Datenquelle vorhanden.'
+                    );
+                }
+
+                // 3. Vorhandene Datensätze abrufen
+                const sets = source.getSets();
+
+                console.log('Datenquelle:', sourceName);
+                console.log('Datensätze:', sets);
+
+                // 4. Sampling Rate berechnen
+                const sampling =
+                    component.calculateSamplingRate(
+                        sets,
+                        'ts'
+                    );
+
+                if (!sampling) {
+                    throw new Error(
+                        'Nicht genügend gültige Zeitstempel.'
+                    );
+                }
+
+                // 5. Ergebnisse anzeigen
+                document.getElementById(
+                    'messintervall'
+                ).textContent =
+                    sampling.intervalSeconds.toFixed(3)
+                    + ' Sekunden';
+
+                document.getElementById(
+                    'samplingrate_hz'
+                ).textContent =
+                    sampling.perSecond.toFixed(5) + ' Hz';
+
+                document.getElementById(
+                    'messwerte_pro_stunde'
+                ).textContent =
+                    sampling.perHour.toFixed(2);
+
+                document.getElementById(
+                    'anzahl_messungen'
+                ).textContent =
+                    sampling.measurements;
+
+                document.getElementById(
+                    'doppelte_zeitstempel'
+                ).textContent =
+                    sampling.duplicateTimestamps;
+
+                document.getElementById(
+                    'ungueltige_zeitstempel'
+                ).textContent =
+                    sampling.invalidTimestamps;
+
+                document.getElementById(
+                    'moegliche_messluecken'
+                ).textContent =
+                    sampling.possibleGaps;
+
+                status.textContent =
+                    'Messdaten erfolgreich ausgewertet.';
+
+                console.log('Sampling Rate:', sampling);
+
+            } catch (error) {
+
+                console.error('Sampling-Rate Fehler:', error);
+
+                status.textContent =
+                    'Fehler: ' + error.message;
+            }
+        }
+
+        // Berechnung starten, sobald SWAC bereit ist
+        document.addEventListener(
+            'swac_components_complete',
+            loadSamplingRate
+        );
+
+        // Auch nach dem letzten geladenen Datensatz berechnen
+        document.addEventListener(
+            'swac_Component_samplingrate_present_lastSetFromRequestAdded',
+            loadSamplingRate
+        );
+
+    </script>
+
+    <script src="/SWAC/swac/swac.js"
+            type="module"></script>
+
+</head>
+
+<body>
+
+    <article class="uk-container uk-margin-top">
+
+        <h1>Sampling Rate</h1>
+
+        <p>
+            Analyse der Zeitabstände zwischen Messungen.
+        </p>
+
+        <h2>Vorhandene Messdaten</h2>
+
+        <!-- SWAC lädt die Daten über das Model -->
+        <div id="samplingrate_present"
+             swa="Present FROM ../../data/samplingrate-example.json">
+
+            <div class="swac_repeatForSet">
+                <span>{id}</span> |
+                <span>{ts}</span>
+            </div>
+
+        </div>
+
+        <h2>Berechnungsergebnis</h2>
+
+        <p id="samplingrate_status">
+            Messdaten werden geladen ...
+        </p>
+
+        <table class="uk-table uk-table-divider uk-table-striped">
+
+            <thead>
+                <tr>
+                    <th>Eigenschaft</th>
+                    <th>Ergebnis</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                <tr>
+                    <td>Messintervall</td>
+                    <td id="messintervall">-</td>
+                </tr>
+
+                <tr>
+                    <td>Sampling Rate</td>
+                    <td id="samplingrate_hz">-</td>
+                </tr>
+
+                <tr>
+                    <td>Messungen pro Stunde</td>
+                    <td id="messwerte_pro_stunde">-</td>
+                </tr>
+
+                <tr>
+                    <td>Anzahl Messungen</td>
+                    <td id="anzahl_messungen">-</td>
+                </tr>
+
+                <tr>
+                    <td>Doppelte Zeitstempel</td>
+                    <td id="doppelte_zeitstempel">-</td>
+                </tr>
+
+                <tr>
+                    <td>Ungültige Zeitstempel</td>
+                    <td id="ungueltige_zeitstempel">-</td>
+                </tr>
+
+                <tr>
+                    <td>Mögliche Messlücken</td>
+                    <td id="moegliche_messluecken">-</td>
+                </tr>
+
+            </tbody>
+
+        </table>
+
+    </article>
+
+</body>
+>>>>>>> Stashed changes
+</html>
+
