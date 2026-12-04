@@ -458,6 +458,7 @@
                     "name": "tbl_navigationroute",
                     "fromName": "tbl_navigationroute",
                     "method": "create",
+                    "checkfor": "name",
                     "body": [
                         {
                             "id": 100,
@@ -701,6 +702,30 @@
                             "rto": "analysis/compare.html",
                             "parent": 700,
                             "active": false
+                        },
+                        {
+                            "id": 703,
+                            "name": "menu_data_analysis_anomalies",
+                            "rfrom": "*",
+                            "rto": "analysis/overview.html",
+                            "parent": 700,
+                            "active": false
+                        },
+                        {
+                            "id": 704,
+                            "name": "menu_data_analysis_heatmap",
+                            "rfrom": "*",
+                            "rto": "analysis/heatmap.html",
+                            "parent": 700,
+                            "active": true
+                        },
+                        {
+                            "id": 705,
+                            "name": "menu_data_analysis_samplingrate",
+                            "rfrom": "*",
+                            "rto": "analysis/samplingrate.html",
+                            "parent": 700,
+                            "active": true
                         },
                         {
                             "id": 800,
@@ -1067,6 +1092,11 @@
                         {
                             "id": 702,
                             "ckey": "func_data_analysis_compare",
+                            "active": false
+                        },
+                        {
+                            "id": 703,
+                            "ckey": "func_data_analysis_anomalies",
                             "active": false
                         },
                         {

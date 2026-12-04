@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="de">
+    <head>
+        <title swac_lang="data_anomalies_title">Data &gt; Anomalies</title>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <link rel="icon" type="image/png" sizes="32x32" href="../../files/icons/32x32.png">
+        <link rel="icon" type="image/png" sizes="16x16" href="../../files/icons/16x16.png">
+        <link rel="stylesheet" href="../../css/global.css" />
+
+        <link rel="stylesheet" href="/SWAC/swac/libs/uikit/css/uikit.min.css" />
+        <script src="/SWAC/swac/libs/uikit/js/uikit.min.js"></script>
+        <script src="/SWAC/swac/libs/uikit/js/uikit-icons.min.js"></script>
+        <script>
+            // Options for the Dataselect component (must exist before SWAC loads it).
+            // The anomaly detection needs a numeric measured value.
+            var anomalies_source_options = {
+                attributeTypes: ['int2', 'int4', 'int8', 'float4', 'float8', 'numeric', 'decimal'],
+                attributeRequired: true,
+                showPeriod: true,
+                excludedAttributes: ['id', 'oo_id', 'pos_accuracy', 'pos_altitude_accuracy', 'pos_heading', 'pos_speed']
+            };
+            // Options of the checks dropdown (SWAC component Select reads them from this variable).
+            // id: required by SWAC, check: endpoint in SmartDataLyser, name: translation key of the label
+            var anomalies_checks_list = [
+                {id: 1, check: 'rateofchange', name: 'data_anomalies_rateofchange'},
+                {id: 2, check: 'flatline', name: 'data_anomalies_flatline'},
+                {id: 3, check: 'oscillation', name: 'data_anomalies_oscillation'}
+            ];
+            // All checks are selected when the page opens
+            var anomalies_checks_options = {
+                rememberSelection: false
+            };
+        </script>
+        <script src="/SWAC/swac/swac.js" type="module"></script>
+
+        <script src="/SWAC/swac/components/Charts/libs/chartjs/Chart.min.js"></script>
+        <script src="/SWAC/swac/components/Charts/libs/chartjs/chartjs-adapter-date-fns.bundle.min.js"></script>
+
+        <script src="../../js/analysis/anomalies.js" type="module"></script>
+
+        <link rel="stylesheet" href="../../customisations/global.css" />
+    </head>
+    <body>
+        <nav id="main_navigation" class="swac_navigation_head" swa="Navigation FROM tbl_navigationroute WHERE filter=active,eq,true AND order=id,ASC"></nav>
+        <div id="userform" swa="User"></div>
+        <div id="translate" swa="Translator FROM ../../data/languages/translations.json"></div>
+
+        <!--
+            Info icons: the uk-tooltip value is a translation key. SWAC replaces it
+            with the text from app_de.js / app_en.js. Tooltip texts must not contain
+            ':' or ';' because UIkit would read them as tooltip options.
+        -->
+        <div class="section">
+            <article class="uk-article">
+                <h1 class="uk-heading-bullet" swac_lang="data_anomalies_headline">Anomaly detection</h1>
+                <p class="uk-article-meta" swac_lang="data_anomalies_desc">Find values that change too fast, stay constant for too long or jump between extremes.</p>
+
+                <form id="anomalies_form" class="uk-form-stacked" autocomplete="off">
+
+                    <!-- Step 1: Which data should be analysed -->
+                    <fieldset class="uk-fieldset uk-margin">
+                        <legend class="uk-legend" swac_lang="data_anomalies_data">Data</legend>
+                        <!-- Device, measured value, period and (if needed) time attribute, see SWAC component Dataselect -->
+                        <div id="anomalies_source" swa="Dataselect FROM tbl_observedobject WHERE filter=data_collection,nis AND order=name,ASC" required></div>
+
+                    </fieldset>
+
+                    <!-- Step 2: Which checks (SWAC component Select in a UIkit dropdown), then run -->
+                    <div class="uk-margin">
+                        <div class="uk-inline">
+                            <button class="uk-button uk-button-default" type="button"><span swac_lang="data_anomalies_checks">Checks</span> (<span class="anomalies_checks_count">0</span>) <span uk-icon="icon: triangle-down"></span></button>
+                            <div uk-dropdown="mode: click">
+                                <div id="anomalies_checks" swa="Select FROM anomalies_checks_list TEMPLATE checkboxes"></div>
+                            </div>
+                        </div>
+                        <button type="submit" class="uk-button uk-button-primary" swac_lang="data_anomalies_execute">Analyse</button>
+                        <button type="reset" class="uk-button uk-button-default" swac_lang="data_anomalies_reset">Reset</button>
+                    </div>
+
+                    <!-- Parameters, only shown for the selected checks -->
+                    <ul uk-accordion>
+                        <li>
+                            <a class="uk-accordion-title uk-text-small" href="#" swac_lang="data_anomalies_advanced">Advanced settings</a>
+                            <div class="uk-accordion-content">
+                                <p class="uk-text-meta" swac_lang="data_anomalies_auto_hint">Leave a parameter empty to let it be determined automatically.</p>
+                                <div class="uk-grid-small uk-child-width-1-2@s uk-child-width-1-4@m" uk-grid>
+                                    <div>
+                                        <label class="uk-form-label" for="anomalies_measurefreq"><span swac_lang="data_anomalies_measurefreq">Expected interval (seconds)</span> <span class="uk-text-muted" uk-icon="icon: info; ratio: 0.8" uk-tooltip="data_anomalies_info_measurefreq" tabindex="0"></span></label>
+                                        <input id="anomalies_measurefreq" class="uk-input uk-form-small" type="number" min="1" step="1" placeholder="data_anomalies_auto">
+                                    </div>
+                                    <div class="anomalies_params" data-check="rateofchange">
+                                        <div class="uk-text-bold uk-text-small"><span swac_lang="data_anomalies_rateofchange">Changes too fast</span> <span class="uk-text-muted" uk-icon="icon: info; ratio: 0.8" uk-tooltip="data_anomalies_info_rateofchange" tabindex="0"></span></div>
+                                        <label class="uk-form-label" for="anomalies_maxdelta"><span swac_lang="data_anomalies_maxdelta">Max. change per minute</span> <span class="uk-text-muted" uk-icon="icon: info; ratio: 0.8" uk-tooltip="data_anomalies_info_maxdelta" tabindex="0"></span></label>
+                                        <input id="anomalies_maxdelta" name="maxdelta" class="uk-input uk-form-small" type="number" min="0" step="any" placeholder="data_anomalies_auto">
+                                    </div>
+                                    <div class="anomalies_params" data-check="flatline">
+                                        <div class="uk-text-bold uk-text-small"><span swac_lang="data_anomalies_flatline">Constant for too long</span> <span class="uk-text-muted" uk-icon="icon: info; ratio: 0.8" uk-tooltip="data_anomalies_info_flatline" tabindex="0"></span></div>
+                                        <label class="uk-form-label" for="anomalies_minduration"><span swac_lang="data_anomalies_minduration">Min. duration (minutes)</span> <span class="uk-text-muted" uk-icon="icon: info; ratio: 0.8" uk-tooltip="data_anomalies_info_minduration" tabindex="0"></span></label>
+                                        <input id="anomalies_minduration" name="minduration" class="uk-input uk-form-small" type="number" min="1" step="1" placeholder="data_anomalies_auto">
+                                        <label class="uk-form-label" for="anomalies_epsilon"><span swac_lang="data_anomalies_epsilon">Tolerance</span> <span class="uk-text-muted" uk-icon="icon: info; ratio: 0.8" uk-tooltip="data_anomalies_info_epsilon" tabindex="0"></span></label>
+                                        <input id="anomalies_epsilon" name="epsilon" class="uk-input uk-form-small" type="number" min="0" step="any" placeholder="data_anomalies_auto">
+                                    </div>
+                                    <div class="anomalies_params" data-check="oscillation">
+                                        <div class="uk-text-bold uk-text-small"><span swac_lang="data_anomalies_oscillation">Jumps between extremes</span> <span class="uk-text-muted" uk-icon="icon: info; ratio: 0.8" uk-tooltip="data_anomalies_info_oscillation" tabindex="0"></span></div>
+                                        <label class="uk-form-label" for="anomalies_window"><span swac_lang="data_anomalies_window">Window (number of values)</span> <span class="uk-text-muted" uk-icon="icon: info; ratio: 0.8" uk-tooltip="data_anomalies_info_window" tabindex="0"></span></label>
+                                        <input id="anomalies_window" name="window" class="uk-input uk-form-small" type="number" min="3" step="1" placeholder="data_anomalies_auto">
+                                        <label class="uk-form-label" for="anomalies_minchanges"><span swac_lang="data_anomalies_minchanges">Min. direction changes</span> <span class="uk-text-muted" uk-icon="icon: info; ratio: 0.8" uk-tooltip="data_anomalies_info_minchanges" tabindex="0"></span></label>
+                                        <input id="anomalies_minchanges" name="minchanges" class="uk-input uk-form-small" type="number" min="2" step="1" placeholder="data_anomalies_auto">
+                                        <label class="uk-form-label" for="anomalies_minamplitude"><span swac_lang="data_anomalies_minamplitude">Min. amplitude (% of range)</span> <span class="uk-text-muted" uk-icon="icon: info; ratio: 0.8" uk-tooltip="data_anomalies_info_minamplitude" tabindex="0"></span></label>
+                                        <input id="anomalies_minamplitude" name="minamplitude" class="uk-input uk-form-small" type="number" min="1" max="100" step="1" placeholder="data_anomalies_auto">
+                                    </div>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </form>
+
+                <div class="anomalies_status uk-text-meta" aria-live="polite"></div>
+
+                <!-- Step 3: Results -->
+                <div class="anomalies_result uk-margin" hidden>
+                    <h3 swac_lang="data_anomalies_result">Result</h3>
+                    <ul class="anomalies_summary uk-list uk-text-small"></ul>
+                    <div class="anomalies_chart uk-margin" style="position: relative; height: 360px;"><canvas></canvas></div>
+                    <button type="button" class="anomalies_zoomreset uk-button uk-button-default uk-button-small" swac_lang="data_anomalies_zoomreset" hidden>Show whole period</button>
+                    <div class="uk-overflow-auto">
+                        <table class="uk-table uk-table-small uk-table-divider uk-table-hover">
+                            <thead>
+                                <tr>
+                                    <th swac_lang="data_anomalies_col_check">Check</th>
+                                    <th swac_lang="data_anomalies_col_period">Period</th>
+                                    <th swac_lang="data_anomalies_col_duration">Duration</th>
+                                    <th swac_lang="data_anomalies_col_values">Values</th>
+                                    <th swac_lang="data_anomalies_col_strength">Strength</th>
+                                </tr>
+                            </thead>
+                            <tbody class="anomalies_table"></tbody>
+                        </table>
+                    </div>
+                    <ul uk-accordion>
+                        <li>
+                            <a class="uk-accordion-title uk-text-small" href="#" swac_lang="data_anomalies_details">Technical details</a>
+                            <div class="uk-accordion-content">
+                                <p class="uk-text-meta" swac_lang="data_anomalies_parameters">Parameters used</p>
+                                <ul class="anomalies_parameters uk-list uk-text-small"></ul>
+                                <p class="uk-text-meta" swac_lang="data_anomalies_requests">Requests to SmartDataLyser</p>
+                                <ul class="anomalies_requests uk-list uk-list-divider uk-text-small uk-text-break"></ul>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </article>
+        </div>
+        <div id="favs" swa="Favourites"></div>
+    </body>
+</html>
