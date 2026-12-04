@@ -458,6 +458,7 @@
                     "name": "tbl_navigationroute",
                     "fromName": "tbl_navigationroute",
                     "method": "create",
+                    "checkfor": "name",
                     "body": [
                         {
                             "id": 100,
@@ -703,6 +704,30 @@
                             "active": false
                         },
                         {
+                            "id": 703,
+                            "name": "menu_data_analysis_anomalies",
+                            "rfrom": "*",
+                            "rto": "analysis/overview.html",
+                            "parent": 700,
+                            "active": false
+                        },
+                        {
+                            "id": 704,
+                            "name": "menu_data_analysis_heatmap",
+                            "rfrom": "*",
+                            "rto": "analysis/heatmap.html",
+                            "parent": 700,
+                            "active": true
+                        },
+                        {
+                            "id": 705,
+                            "name": "menu_data_analysis_samplingrate",
+                            "rfrom": "*",
+                            "rto": "analysis/samplingrate.html",
+                            "parent": 700,
+                            "active": true
+                        },
+                        {
                             "id": 800,
                             "name": "menu_datamap",
                             "rfrom": "*",
@@ -778,6 +803,13 @@
                             "rto": "community/leaderboard.html",
                             "parent": 1200,
                             "active": false
+                        },
+                        {
+                            "id":2000,
+                            "name": "menu_jobs",
+                            "rfrom": "*",
+                            "rto": "datajobs/index.html",
+                            "active": true
                         },
                         {
                             "id": 9000,
@@ -1035,17 +1067,17 @@
                         },
                         {
                             "id": 601,
-                            "ckey": "datafunc_stat_database",
+                            "ckey": "func_datastat_database",
                             "active": false
                         },
                         {
                             "id": 602,
-                            "ckey": "datafunc_stat_objects",
+                            "ckey": "func_datastat_objects",
                             "active": false
                         },
                         {
                             "id": 603,
-                            "ckey": "datafunc_stat_object",
+                            "ckey": "func_datastat_object",
                             "active": false
                         },
                         
@@ -1067,6 +1099,11 @@
                         {
                             "id": 702,
                             "ckey": "func_data_analysis_compare",
+                            "active": false
+                        },
+                        {
+                            "id": 703,
+                            "ckey": "func_data_analysis_anomalies",
                             "active": false
                         },
                         {
