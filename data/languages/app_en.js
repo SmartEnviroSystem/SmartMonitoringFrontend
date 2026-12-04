@@ -1,4 +1,4 @@
-ar_app_en = {
+var app_en = {
     menu_object: 'Objects',
     menu_object_list: 'List',
     menu_object_dashboard: 'Dashboard',
