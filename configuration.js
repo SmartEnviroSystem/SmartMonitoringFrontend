@@ -13,6 +13,7 @@ var SWAC_config = {
     lang: 'de',
     notifyDuration: 5000,
     debugmode: true,
+    alwaysClearStats: true,
     debug: '',
     globalparams: {
         baseurl: baseurl,
