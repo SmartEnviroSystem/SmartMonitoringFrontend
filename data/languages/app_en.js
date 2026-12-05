@@ -247,10 +247,16 @@ ar_app_en = {
 
     data_availability_title: 'Data > Data availability',
     data_availability_headline: 'Data availability',
-    data_availability_desc: 'Shows per period whether the selected devices delivered values, have a gap or no data at all.',
+    data_availability_desc: 'Shows when the selected devices have values and when all of them have values at the same time. A click on a cell shows it in more detail.',
     data_availability_execute: 'Show availability',
     data_availability_available: 'Data available',
-    data_availability_missing: 'Gap',
+    data_availability_partial: 'Partly data',
+    data_availability_common: 'All at the same time',
+    data_availability_commonpartial: 'Partly at the same time',
+    data_availability_shown: 'Shown',
+    data_availability_commonperiods: 'Common periods',
+    data_availability_nocommon: 'No common period in the selected period.',
+    data_availability_twodevices: 'Show at least two devices to see common periods.',
 
     data_list_title: 'Data > List',
     data_list_desc: 'Here you see the list of available data for the selected object.',

@@ -11,17 +11,19 @@
         <link rel="stylesheet" href="/SWAC/swac/libs/uikit/css/uikit.min.css" />
         <script src="/SWAC/swac/libs/uikit/js/uikit.min.js"></script>
         <script src="/SWAC/swac/libs/uikit/js/uikit-icons.min.js"></script>
-        <script src="../../js/dataavailability/availability.js"></script>
+        <script>
+            // Several devices, the current year is preset, see SWAC component Dataselect
+            var availability_source_options = {
+                multiple: true,
+                showPeriod: true,
+                showAttribute: false,
+                periodUnit: 'year'
+            };
+        </script>
         <script src="/SWAC/swac/swac.js" type="module"></script>
-        <!-- The anomaly overview does the work, availability.js only sets its categories -->
-        <script src="../../js/analysis/overview.js" type="module"></script>
+        <script src="../../js/dataavailability/availability.js" type="module"></script>
 
         <link rel="stylesheet" href="../../customisations/global.css" />
-        <style>
-            /* Small tiles, so a month of days fits */
-            #overview_grid .heatmap-tile { width: 2.75rem; height: 2.25rem; }
-            #overview_grid th { font-size: .75rem; white-space: nowrap; }
-        </style>
     </head>
     <body>
         <nav id="main_navigation" class="swac_navigation_head" swa="Navigation FROM tbl_navigationroute WHERE filter=active,eq,true AND order=id,ASC"></nav>
@@ -31,18 +33,20 @@
         <div class="section">
             <article class="uk-article">
                 <h1 class="uk-heading-bullet" swac_lang="data_availability_headline">Data availability</h1>
-                <p class="uk-article-meta" swac_lang="data_availability_desc">Shows per period whether the selected devices delivered values, have a gap or no data at all.</p>
+                <p class="uk-article-meta" swac_lang="data_availability_desc">Shows when the selected devices have values and when all of them have values at the same time. A click on a cell shows it in more detail.</p>
 
-                <form id="overview_form" class="uk-form-stacked" autocomplete="off">
-                    <div id="overview_source" swa="Dataselect FROM tbl_observedobject WHERE filter=data_collection,nis AND order=name,ASC" required></div>
+                <form id="availability_form" class="uk-form-stacked" autocomplete="off">
+                    <div id="availability_source" swa="Dataselect FROM tbl_observedobject WHERE filter=data_collection,nis AND order=name,ASC" required></div>
                     <button type="submit" class="uk-button uk-button-primary uk-margin-top" swac_lang="data_availability_execute">Show availability</button>
                 </form>
 
                 <div class="uk-margin">
-                    <span class="overview_loading" hidden><span uk-spinner="ratio: 0.7"></span></span>
-                    <span class="overview_status uk-text-meta" aria-live="polite"></span>
+                    <span class="availability_loading" hidden><span uk-spinner="ratio: 0.7"></span></span>
+                    <span class="availability_status uk-text-meta" aria-live="polite"></span>
                 </div>
-                <div class="overview_result uk-margin"></div>
+                <div class="availability_toggles uk-margin-small"></div>
+                <div class="availability_result uk-margin-small"></div>
+                <p class="availability_common uk-text-small uk-margin-small"></p>
             </article>
         </div>
 
