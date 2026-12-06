@@ -720,6 +720,8 @@ var app_en = {
     func_community: 'Community',
     func_community_desc: 'Tools for building a data community and engagement tools.',
 
+    func_datajobs: 'Show jobs',
+    func_datajobs_desc: 'Shows or hides Jobs.',
     func_other: 'Other functions',
     func_other_desc: 'Here you will find additional functions that do not fit into any of the above categories.',
 

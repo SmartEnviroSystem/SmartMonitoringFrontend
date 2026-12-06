@@ -686,6 +686,8 @@ var app_de = {
     func_community: 'Community',
     func_community_desc: 'Tools zum Aufbau einer Daten-Community und Engagement-Tools.',
 
+    func_datajobs: 'Jobs anzeigen',
+    func_datajobs_desc: 'Steuert Sichtbarkeit der Job-Funktionen.',
     func_other: 'Weitere Funktionen',
     func_other_desc: 'Hier finden Sie weitere Funktionen, die in keine der obigen Kategorien passen.',
 
