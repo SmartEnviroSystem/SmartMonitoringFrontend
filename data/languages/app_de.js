@@ -731,6 +731,7 @@ var app_de = {
     job_states_unavailable: 'Der aktuelle Jobstatus konnte nicht geladen werden.',
     job_logs_unavailable: 'Einige letzte Resultate konnten nicht geladen werden.',
     job_action_failed: 'Die Jobaktion ist fehlgeschlagen.',
+    job_view_unavailable: 'Diese Ansicht ist nicht verfügbar',
     job_list_title: 'Jobs',
     job_details_title: 'Jobs > Details',
     job_list_headline: 'Verwalte Jobs',

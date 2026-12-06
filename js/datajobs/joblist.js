@@ -1,4 +1,5 @@
 import ViewHandler from '/SWAC/swac/ViewHandler.js';
+import {ensureJobViewAvailable} from './jobavailability.js';
 import {enabled, pipelineMembers, pipelinesForJob, normalizeJobStates} from './jobruntime.js';
 import {createJobHistory, createHistoryLoader, formatDuration, errorDescription} from './jobhistory.js';
 
@@ -19,6 +20,7 @@ export async function createJobList(container, {
 } = {}) {
     if (!container || !container.id)
         throw new Error('Joblist requires a container with a unique id.');
+    if (!await ensureJobViewAvailable(container, {smartdataurl})) return null;
 
     let pipelines = [];
     let pipelineStates = new Map();
