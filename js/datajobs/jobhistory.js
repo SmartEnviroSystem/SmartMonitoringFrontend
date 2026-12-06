@@ -71,11 +71,13 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
             const body = await replay(chainrunid);
             if (!Array.isArray(body.plan?.plan)) throw new Error(text('job_history_invalid_plan'));
             target.replaceChildren(info('job_history_preview_note'));
+            if (!body.plan.plan.length) target.appendChild(info('job_history_nothing_to_resume'));
             target.appendChild(table(['job_history_step', 'job_column_name', 'job_history_plan_action'],
                 body.plan.plan.map(step => {
                     const actions = {
                         'skip': 'job_history_plan_skip',
                         're-execute': 'job_history_plan_execute',
+                        'reuse': 'job_history_plan_reuse',
                         're-execute (finished; force required to re-run)': 'job_history_plan_force',
                         're-execute (before resume point, unfinished)': 'job_history_plan_unfinished'
                     };
