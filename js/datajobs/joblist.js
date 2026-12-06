@@ -85,7 +85,7 @@ export async function createJobList(container, {
         ['replay', '#faa05a']
     ].map(([action, color]) =>
         `#${CSS.escape(list.id)} button[id^="${CSS.escape(container.id + '_' + action + '_')}"]:enabled svg { color: ${color}; }`
-    ).join('\n');
+    ).join('\n') + `\n#${CSS.escape(list.id)} button[data-job-start-waiting]:enabled svg { color: #faa05a; }`;
     container.appendChild(actionColors);
     const where = Object.entries(fromWheres).flatMap(([key, value]) =>
         String(value).split('&' + key + '=').map(part => key + '=' + part)).join(' AND ');
@@ -93,6 +93,7 @@ export async function createJobList(container, {
 
     const states = new Map();
     const busy = new Set();
+    const confirming = new Set();
     let edges = relations || [];
     if (!allEdges.length) allEdges = edges;
     let view;
@@ -161,7 +162,9 @@ export async function createJobList(container, {
             ? !!snapshot && (snapshot.state !== 'idle' || !!snapshot.waitingRuns?.length)
             : current(record)?.state === 'running');
     }
-    function canStart(record) { return showStart(record) && !chainActive(record); }
+    const waitingSingleJob = record => current(record)?.state === 'waiting'
+        && current(record)?.standalone && !memberships(record).length && !hasEdges(record);
+    function canStart(record) { return showStart(record) && (waitingSingleJob(record) || !chainActive(record)); }
     function canReplay(record) { return showReplay(record) && !chainActive(record); }
     function canStop(record) {
         const pipeline = pipelineFor(record);
@@ -173,7 +176,25 @@ export async function createJobList(container, {
         }
         return current(record)?.state === 'running' && enabled(record.stoppable);
     }
-    function start(record) {
+    async function start(record) {
+        const id = String(record.id);
+        if (!canStart(record) || busy.has(id) || confirming.has(id)) return;
+        if (waitingSingleJob(record)) {
+            confirming.add(id);
+            render();
+            try {
+                await UIkit.modal.confirm(text('job_start_waiting_confirm'), {
+                    i18n: {ok: text('job_start_now'), cancel: text('job_cancel')}
+                });
+            } catch {
+                return; // Closing or cancelling the dialog must not execute a job.
+            } finally {
+                confirming.delete(id);
+                render();
+            }
+            // Polling can change the state while the confirmation is open.
+            return execute('startOnce', record, item => waitingSingleJob(item) && canStart(item));
+        }
         const pipeline = pipelineFor(record);
         return execute(pipeline ? 'startPipeline' : 'start', record, canStart, pipeline?.id);
     }
@@ -221,7 +242,7 @@ export async function createJobList(container, {
                         id: container.id + '_play', icon: 'play',
                         get title() { return text('job_start'); },
                         visible: showStart,
-                        disabled: record => busy.has(String(record.id)) || !canStart(record),
+                        disabled: record => busy.has(String(record.id)) || confirming.has(String(record.id)) || !canStart(record),
                         onClick: start
                     },
                     {
@@ -348,6 +369,15 @@ export async function createJobList(container, {
         if (actionHeader) update(actionHeader, 'textContent', text('job_column_actions'));
         for (const row of rows()) {
             const info = current(row.swac_dataset);
+            const startButton = row.querySelector(`button[id^="${CSS.escape(container.id + '_play_')}"]`);
+            if (startButton) {
+                const waiting = !!waitingSingleJob(row.swac_dataset);
+                if (startButton.hasAttribute('data-job-start-waiting') !== waiting)
+                    startButton.toggleAttribute('data-job-start-waiting', waiting);
+                const title = text(waiting ? 'job_start_waiting_title' : 'job_start');
+                update(startButton, 'title', title);
+                if (startButton.getAttribute('aria-label') !== title) startButton.setAttribute('aria-label', title);
+            }
             const outcome = lastOutcome(info?.log);
             const result = outcome === 'ok'
                 ? {label: 'job_result_success', tone: 'success'}
