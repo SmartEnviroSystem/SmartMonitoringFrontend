@@ -24,6 +24,7 @@ var app_en = {
     menu_data_analysis_anomalies: 'Anomalies',
     menu_data_analysis_heatmap: 'Heatmap',
     menu_data_analysis_samplingrate: 'Sampling rate',
+    menu_data_analysis_availability: 'Data availability',
     samplingrate_show: 'Show',
     menu_data_analysis_list: 'Analysis List',
     menu_data_analysis_compare: 'Data Comparison',
@@ -175,6 +176,18 @@ var app_en = {
     data_compare_interval_error: 'The measurement interval could not be determined.',
     data_compare_export_empty: 'No comparison data available for export.',
 
+    data_availability_title: 'Data > Data availability',
+    data_availability_headline: 'Data availability',
+    data_availability_desc: 'Shows when the selected devices have values and when all of them have values at the same time. A click on a cell shows it in more detail.',
+    data_availability_execute: 'Show availability',
+    data_availability_available: 'Data available',
+    data_availability_partial: 'Partly data',
+    data_availability_common: 'All at the same time',
+    data_availability_commonpartial: 'Partly at the same time',
+    data_availability_commonperiods: 'Common periods',
+    data_availability_nocommon: 'No common period in the selected period.',
+    data_availability_twodevices: 'Show at least two devices to see common periods.',
+
     data_list_title: 'Data > List',
     data_list_desc: 'Here you see the list of available data for the selected object.',
     data_list_particle_source_desc: 'The probable particle source is estimated based on the ratio of PM2.5 to PM10. The ratio indicates particle size but is not a definitive source determination.',
@@ -194,7 +207,7 @@ var app_en = {
     data_list_access_link: 'To API documentation',
 
     data_map_title: 'Data > Map',
-    data_map_desc: 'Here the datasets are displayed on a map, provided they contain geocoordinates.',
+    data_map_desc: 'Here the dataset>>>>>> Stashed changess are displayed on a map, provided they contain geocoordinates.',
     data_map_back_station: 'Back to station',
     data_map_route_points_desc: 'All measurement points of the selected route.',
     data_survey_title: 'Data > Survey',
@@ -313,7 +326,7 @@ var app_en = {
     datagroups_list_desc: 'On this page you will find data sorted by groups.',
     datagroups_list_showonmap: 'Show on map',
     datagroups_list_showlist: 'Show datasets',
-    
+
     data_heatmap_title: 'Data > Heatmap',
     data_heatmap_headline: 'Heatmap',
     data_heatmap_selection: 'Select a device and a measured quantity to display the heatmap.',

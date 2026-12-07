@@ -26,6 +26,7 @@ var app_de = {
     menu_data_analysis_anomalies: 'Anomalien',
     menu_data_analysis_heatmap: 'Heatmap',
     menu_data_analysis_samplingrate: 'Samplingrate',
+    menu_data_analysis_availability: 'Datenverfügbarkeit',
     samplingrate_show: 'Anzeigen',
     menu_data_pipelines: 'Datenpipelines',
     menu_datamap: 'Datenkarte',
@@ -379,7 +380,7 @@ var app_de = {
     datagroups_list_desc: 'Auf dieser Seite finden sie Daten nach Gruppen sortiert.',
     datagroups_list_showonmap: 'Auf Karte anzeigen',
     datagroups_list_showlist: 'Datensätze anzeigen',
-    
+
     datagroups_map_title: 'Datengruppen > Karte',
     datagroups_map_h1: 'Datengruppenkarte',
     datagroups_map_desc: 'Hier können Sie die Datengruppen auf einer Karte darstellen.',
