@@ -27,9 +27,10 @@ function setStatus(message, loading = false) {
 function getCategories() {
     return {
         normal: {label: getText('data_availability_available', 'Data available'), color: '#2ca02c'},
-        partial: {label: getText('data_availability_partial', 'Partly data'), color: '#9ca3af', icon: 'minus'},
+        // Same name and look as in the anomaly overview: data with gaps in the period
+        partial: {label: getText('data_overview_missing', 'Data gap'), color: '#6b7280'},
         common: {label: getText('data_availability_common', 'All at the same time'), color: '#7f77dd', icon: 'link'},
-        commonpartial: {label: getText('data_availability_commonpartial', 'Partly at the same time'), color: '#cecbf6', icon: 'link'}
+        commonpartial: {label: getText('data_availability_commonpartial', 'Partly with gaps'), color: '#cecbf6', icon: 'link'}
     };
 }
 
@@ -130,7 +131,10 @@ async function createAvailability(event) {
     let requestNo = ++availabilityState.requestNo;
     setStatus(getText('data_overview_running', 'Checking the devices ...'), true);
     try {
-        let {series, skipped} = await buildSeries(selection);
+        // Only the timestamps are needed, the database groups them. With a measured value
+        // selected only timestamps where it is not empty count.
+        let {series, skipped} = await buildSeries(selection, false);
+        series.forEach(curSeries => curSeries.notnull = selection.attribute || null);
         let messages = skipped.length > 0 ? [getText('data_overview_skipped', 'No checkable values') + ': ' + skipped.join(', ')] : [];
         if (series.length === 0) {
             setStatus(messages.join(' '));

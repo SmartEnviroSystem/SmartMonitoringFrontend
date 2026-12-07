@@ -12,12 +12,16 @@
         <script src="/SWAC/swac/libs/uikit/js/uikit.min.js"></script>
         <script src="/SWAC/swac/libs/uikit/js/uikit-icons.min.js"></script>
         <script>
-            // Several devices, the current year is preset, see SWAC component Dataselect
+            // Several devices, see SWAC component Dataselect. Only day, month or year
+            // with the arrows, the current year is preset. The measured value is optional:
+            // if selected only times where it is not empty count.
             var availability_source_options = {
                 multiple: true,
                 showPeriod: true,
-                showAttribute: false,
-                periodUnit: 'year'
+                showPeriodInputs: false,
+                periodUnits: ['day', 'month', 'year'],
+                periodUnit: 'year',
+                attributeInfo: 'data_availability_info_attribute'
             };
         </script>
         <script src="/SWAC/swac/swac.js" type="module"></script>

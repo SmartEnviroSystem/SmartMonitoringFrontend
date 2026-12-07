@@ -23,9 +23,10 @@ export function getText(key, fallback) {
  * Gets time attribute and numeric columns of every selected device.
  *
  * @param {Object} selection Selection of Dataselect
+ * @param {Boolean} needsValues If false a time attribute is enough (availability only needs the timestamps)
  * @returns {Object} {series, skipped}, skipped are names of devices without checkable columns
  */
-export async function buildSeries(selection) {
+export async function buildSeries(selection, needsValues = true) {
     let series = [];
     let skipped = [];
     for (let set of selection.sets) {
@@ -33,7 +34,7 @@ export async function buildSeries(selection) {
         let timeDef = definitions.find(def => def.name === 'ts') || definitions.find(def => String(def.type).startsWith('timestamp'));
         let attributes = definitions.filter(def => overviewDefaults.numericTypes.includes(def.type)
                     && !overviewDefaults.excludedAttributes.includes(def.name)).map(def => def.name);
-        if (!timeDef || attributes.length === 0) {
+        if (!timeDef || (needsValues && attributes.length === 0)) {
             skipped.push(set.name);
             continue;
         }
@@ -50,15 +51,16 @@ export async function buildSeries(selection) {
  * @param {Object} selection Selection of Dataselect
  * @param {Object[]} series Result of buildSeries()
  * @param {Boolean} detectors If false only data and gaps are searched (faster)
+ * @param {Object} parameters Parameters of the detectors (maxdelta, minduration in seconds, ...), missing ones are determined automatically
  * @returns {Promise<Object>} Answer with start, end, bucket, buckets and rows
  */
-export async function requestOverview(selection, series, detectors = true) {
+export async function requestOverview(selection, series, detectors = true, parameters = {}) {
     let response = await fetch(overviewDefaults.lyserUrl, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({smartdataurl: overviewDefaults.smartdataUrl, storage: overviewDefaults.storage,
+        body: JSON.stringify(Object.assign({smartdataurl: overviewDefaults.smartdataUrl, storage: overviewDefaults.storage,
             start: selection.from, end: selection.to, bucket: UNIT_BUCKETS[selection.unit] || null,
-            detectors: detectors, series: series})
+            detectors: detectors, series: series}, parameters))
     });
     let result = await response.json().catch(() => ({}));
     if (!response.ok)
@@ -120,8 +122,9 @@ export function bucketLabels(buckets, bucket) {
  * @param {Object[]} rows One dataset per row, the labels as keys (null = normal, undefined = no data)
  * @param {String[]} labels Column labels in their order
  * @param {Object} categories Categories of the Heatmap
+ * @param {Object} options Further options of the Heatmap, e.g. {fillWidth: true}
  */
-export async function renderHeatmap(gridId, container, rows, labels, categories) {
+export async function renderHeatmap(gridId, container, rows, labels, categories, options = {}) {
     let previous = document.getElementById(gridId);
     if (previous && previous.swac_comp)
         previous.swac_comp.delete();
@@ -129,7 +132,7 @@ export async function renderHeatmap(gridId, container, rows, labels, categories)
     // the old columns and values would stay
     delete Model.store[gridId + '_data'];
     window[gridId + '_data'] = rows;
-    window[gridId + '_options'] = {mode: 'categories', categories: categories, attributeOrder: labels};
+    window[gridId + '_options'] = Object.assign({mode: 'categories', categories: categories, attributeOrder: labels}, options);
     let requestor = document.createElement('div');
     requestor.id = gridId;
     requestor.setAttribute('swa', 'Heatmap FROM ' + gridId + '_data OPTIONS ' + gridId + '_options');
