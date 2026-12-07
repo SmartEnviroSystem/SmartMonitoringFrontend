@@ -1,20 +1,18 @@
 import {getText, buildSeries, requestOverview, bucketLabels, renderHeatmap, runWhenPreselected} from '../analysis/overviewdata.js';
 
-// Data availability: when the selected devices have values, and when all shown
-// devices have values at the same time. SmartDataLyser delivers the exact periods
-// with values per device, the common periods are calculated here, so devices can
-// be hidden without loading again.
+// Data availability: when the selected devices have values, and when all of them
+// have values at the same time. SmartDataLyser delivers the exact periods with
+// values per device, the common periods are calculated here.
 var availabilityOptions = {
     sourceId: 'availability_source',
     gridId: 'availability_grid'
 };
 
-// Last answer and the devices hidden by the user
+// Last answer, needed to zoom into a clicked cell
 var availabilityState = {
     result: null,
     names: {},
     labels: [],
-    hidden: new Set(),
     requestNo: 0
 };
 
@@ -65,41 +63,20 @@ function cellValue(periods, from, until, full, partial) {
     return covered > 0 ? partial : undefined;
 }
 
+/**
+ * Seconds are shown when they are not 0, otherwise short gaps would look like one point in time.
+ */
 function formatTime(time) {
-    return new Date(time).toLocaleString(undefined, {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'});
+    let date = new Date(time);
+    let format = {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'};
+    if (date.getSeconds() !== 0)
+        format.second = '2-digit';
+    return date.toLocaleString(undefined, format);
 }
 
-function renderToggles(rows) {
-    let area = document.querySelector('.availability_toggles');
-    area.replaceChildren();
-    if (rows.length < 2)
-        return;
-    let title = document.createElement('span');
-    title.className = 'uk-text-meta uk-margin-small-right';
-    title.textContent = getText('data_availability_shown', 'Shown') + ':';
-    area.append(title);
-    for (let row of rows) {
-        let box = document.createElement('input');
-        box.type = 'checkbox';
-        box.className = 'uk-checkbox uk-margin-small-right';
-        box.checked = !availabilityState.hidden.has(String(row.id));
-        box.addEventListener('change', function () {
-            if (box.checked)
-                availabilityState.hidden.delete(String(row.id));
-            else
-                availabilityState.hidden.add(String(row.id));
-            renderAvailability();
-        });
-        let label = document.createElement('label');
-        label.className = 'uk-margin-right';
-        label.append(box, availabilityState.names[row.id] || row.name);
-        area.append(label);
-    }
-}
-
-function renderCommonPeriods(common, shownCount) {
+function renderCommonPeriods(common, deviceCount) {
     let area = document.querySelector('.availability_common');
-    if (shownCount < 2) {
+    if (deviceCount < 2) {
         area.textContent = getText('data_availability_twodevices', 'Show at least two devices to see common periods.');
         return;
     }
@@ -112,7 +89,7 @@ function renderCommonPeriods(common, shownCount) {
 }
 
 /**
- * Draws the Heatmap from the last answer, without the hidden devices.
+ * Draws the Heatmap from the last answer.
  */
 async function renderAvailability() {
     let result = availabilityState.result;
@@ -124,23 +101,21 @@ async function renderAvailability() {
     let bounds = result.buckets.map((value, index) => [
             Math.max(new Date(value).getTime(), start),
             Math.min(index + 1 < result.buckets.length ? new Date(result.buckets[index + 1]).getTime() : end, end)]);
-    let shown = result.rows.filter(row => !availabilityState.hidden.has(String(row.id)));
     // The key of every column is always set, also for no data (undefined),
     // otherwise the Heatmap drops columns
-    let rows = shown.map(function (row) {
+    let rows = result.rows.map(function (row) {
         let periods = toPeriods(row.coverage);
         let set = {id: row.id, name: availabilityState.names[row.id] || row.name};
         labels.forEach((label, index) => set[label] = cellValue(periods, bounds[index][0], bounds[index][1], null, 'partial'));
         return set;
     });
-    let common = shown.length > 1 ? shown.map(row => toPeriods(row.coverage)).reduce(intersect) : [];
-    if (shown.length > 1) {
+    let common = result.rows.length > 1 ? result.rows.map(row => toPeriods(row.coverage)).reduce(intersect) : [];
+    if (result.rows.length > 1) {
         let set = {id: COMMON_ID, name: getText('data_availability_common', 'All at the same time')};
         labels.forEach((label, index) => set[label] = cellValue(common, bounds[index][0], bounds[index][1], 'common', 'commonpartial'));
         rows.unshift(set);
     }
-    renderToggles(result.rows);
-    renderCommonPeriods(common, shown.length);
+    renderCommonPeriods(common, result.rows.length);
     await renderHeatmap(availabilityOptions.gridId, document.querySelector('.availability_result'), rows, labels, getCategories());
 }
 

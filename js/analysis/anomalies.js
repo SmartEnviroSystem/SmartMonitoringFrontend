@@ -258,7 +258,6 @@ function clearResult() {
     document.querySelector('.anomalies_result').hidden = true;
     document.querySelector('.anomalies_zoomreset').hidden = true;
     document.querySelector('.anomalies_parameters').innerHTML = '';
-    document.querySelector('.anomalies_summary').innerHTML = '';
     document.querySelector('.anomalies_table').innerHTML = '';
     document.querySelector('.anomalies_requests').innerHTML = '';
 }
@@ -339,30 +338,20 @@ function formatParameters(parameters) {
     return parts.join(', ');
 }
 
-function renderSummary(results) {
-    let list = document.querySelector('.anomalies_summary');
+/**
+ * Lists the parameters each check used in the technical details.
+ */
+function renderParameters(results) {
     for (let checkResult of results) {
-        let item = document.createElement('li');
+        if (!checkResult.result)
+            continue;
         let name = document.createElement('span');
         name.className = 'uk-text-bold';
         name.style.color = anomaliesOptions.checkColors[checkResult.check];
         name.textContent = getAnomaliesText('data_anomalies_' + checkResult.check, checkResult.check) + ': ';
-        item.appendChild(name);
-
-        let text = document.createElement('span');
-        if (checkResult.error) {
-            text.className = 'uk-text-danger';
-            text.textContent = getAnomaliesText('data_anomalies_check_error', 'The check failed') + ' - ' + checkResult.error;
-        } else {
-            text.textContent = getAnomaliesText('data_anomalies_findings', 'Findings') + ' '
-                    + checkResult.result.anomalies.length;
-            // The parameters are only needed for checking, they are shown in the technical details
-            let paramItem = document.createElement('li');
-            paramItem.append(name.cloneNode(true), formatParameters(checkResult.result.parameters));
-            document.querySelector('.anomalies_parameters').appendChild(paramItem);
-        }
-        item.appendChild(text);
-        list.appendChild(item);
+        let item = document.createElement('li');
+        item.append(name, formatParameters(checkResult.result.parameters));
+        document.querySelector('.anomalies_parameters').appendChild(item);
     }
 }
 
@@ -417,7 +406,7 @@ function renderTable(results) {
         row.appendChild(cell);
         body.appendChild(row);
     }
-    return anomalies.length;
+
 }
 
 /**
@@ -552,15 +541,19 @@ function executeAnalysis(event) {
     });
     Promise.all([Promise.all(requests.map(runCheck)), seriesProm]).then(function ([results, series]) {
         document.querySelector('.anomalies_result').hidden = false;
-        renderSummary(results);
-        let count = renderTable(results);
+        renderParameters(results);
+        renderTable(results);
         renderChart(series, results);
 
+        // Only problems are reported, the chart shows the findings
         let messages = [];
         if (results.every(checkResult => checkResult.error))
             messages.push(getAnomaliesText('data_anomalies_all_failed', 'All checks failed. Is SmartDataLyser deployed?'));
-        else
-            messages.push(getAnomaliesText('data_anomalies_found', 'Anomalies found') + ': ' + count);
+        else {
+            for (let checkResult of results.filter(curResult => curResult.error))
+                messages.push(getAnomaliesText('data_anomalies_' + checkResult.check, checkResult.check) + ': '
+                        + getAnomaliesText('data_anomalies_check_error', 'The check failed') + ' - ' + checkResult.error);
+        }
         if (!series)
             messages.push(getAnomaliesText('data_anomalies_series_error', 'The values for the chart could not be loaded.'));
         setStatus(messages.join(' '));

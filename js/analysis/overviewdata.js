@@ -67,6 +67,16 @@ export async function requestOverview(selection, series, detectors = true) {
 }
 
 /**
+ * @returns {Object} ISO calendar week {week, year}, the Thursday of the week decides the year
+ */
+function isoWeek(date) {
+    let thursday = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+    thursday.setUTCDate(thursday.getUTCDate() + 4 - (thursday.getUTCDay() || 7));
+    let firstDay = Date.UTC(thursday.getUTCFullYear(), 0, 1);
+    return {week: Math.ceil(((thursday - firstDay) / 86400000 + 1) / 7), year: thursday.getUTCFullYear()};
+}
+
+/**
  * Short column labels: what all columns share (e.g. the year) is left out.
  *
  * @param {String[]} buckets Starts of the columns
@@ -82,7 +92,12 @@ export function bucketLabels(buckets, bucket) {
     let sameDay = sameMonth && first.getDate() === last.getDate();
     let pad = number => String(number).padStart(2, '0');
     let dayMonth = date => pad(date.getDate()) + '.' + pad(date.getMonth() + 1) + '.';
-    return dates.map(function (date) {
+    // Weeks start on Monday, as calendar weeks. The year is only added when the weeks span two years.
+    let weeks = bucket === 'week' ? dates.map(isoWeek) : [];
+    let sameWeekYear = weeks.every(curWeek => curWeek.year === weeks[0].year);
+    return dates.map(function (date, index) {
+        if (bucket === 'week')
+            return 'KW ' + weeks[index].week + (sameWeekYear ? '' : '/' + String(weeks[index].year).slice(2));
         if (bucket === 'minute')
             return pad(date.getHours()) + ':' + pad(date.getMinutes());
         if (bucket === 'hour')
