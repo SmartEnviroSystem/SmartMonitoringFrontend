@@ -19,6 +19,9 @@ export async function ensureJobViewAvailable(container, {smartdataurl = '/SmartD
         clearTimeout(timer);
     }
     if (!available) {
+        const objectView = container.closest('#objectarticle');
+        objectView?.querySelector('[data-object-jobs-tab]')?.remove();
+        objectView?.querySelector('[data-object-jobs-panel]')?.remove();
         const message = document.createElement('p');
         message.className = 'uk-alert-warning';
         message.setAttribute('role', 'status');
