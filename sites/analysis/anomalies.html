@@ -66,8 +66,9 @@
 
                     </fieldset>
 
-                    <!-- Step 2: Which checks (SWAC component Select in a UIkit dropdown), then run -->
+                    <!-- Step 2: Run, which checks (SWAC component Select in a UIkit dropdown) and their parameters -->
                     <div class="uk-margin">
+                        <button type="submit" class="uk-button uk-button-primary" swac_lang="data_anomalies_execute">Analyse</button>
                         <div class="uk-inline">
                             <button class="uk-button uk-button-default" type="button"><span swac_lang="data_anomalies_checks">Checks</span> (<span class="anomalies_checks_count">0</span>) <span uk-icon="icon: triangle-down"></span></button>
                             <div uk-dropdown="mode: click">
@@ -108,8 +109,6 @@
                                 </div>
                             </div>
                         </div>
-                        <button type="submit" class="uk-button uk-button-primary" swac_lang="data_anomalies_execute">Analyse</button>
-                        <button type="reset" class="uk-button uk-button-default" swac_lang="data_anomalies_reset">Reset</button>
                     </div>
 
                 </form>

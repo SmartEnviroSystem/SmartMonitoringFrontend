@@ -16,7 +16,11 @@
             var overview_source_options = {
                 multiple: true,
                 showPeriod: true,
-                showAttribute: false
+                showAttribute: false,
+                // Only day, month or year with the arrows, the current year is preset
+                showPeriodInputs: false,
+                periodUnits: ['day', 'month', 'year'],
+                periodUnit: 'year'
             };
         </script>
         <script src="/SWAC/swac/swac.js" type="module"></script>
@@ -35,8 +39,45 @@
                 <p class="uk-article-meta" swac_lang="data_overview_desc">Checks all measured values of the selected devices and shows the most important anomaly per period. Click a coloured cell to see the details.</p>
 
                 <form id="overview_form" class="uk-form-stacked" autocomplete="off">
-                    <div id="overview_source" swa="Dataselect FROM tbl_observedobject WHERE filter=data_collection,nis AND order=name,ASC" required></div>
-                    <button type="submit" class="uk-button uk-button-primary uk-margin-top" swac_lang="data_overview_execute">Create overview</button>
+                    <!-- Without rasterdata (device type 5): thousands of values per point in time are no time series -->
+                    <div id="overview_source" swa="Dataselect FROM tbl_observedobject WHERE filter=data_collection,nis AND filter=ootype_id,neq,5 AND order=name,ASC" required></div>
+                    <div class="uk-margin-top">
+                        <button type="submit" class="uk-button uk-button-primary" swac_lang="data_overview_execute">Create overview</button>
+                        <!-- Parameters of the checks, empty ones are determined automatically -->
+                        <div class="uk-inline">
+                            <button class="uk-button uk-button-default" type="button"><span uk-icon="icon: settings"></span> <span swac_lang="data_anomalies_advanced">Advanced settings</span></button>
+                            <div uk-dropdown="mode: click; pos: bottom-left" style="width: 46rem; max-width: 90vw;">
+                                <p class="uk-text-meta" swac_lang="data_anomalies_auto_hint">Leave a parameter empty to let it be determined automatically.</p>
+                                <div class="uk-grid-small uk-child-width-1-2@s uk-child-width-1-4@m" uk-grid>
+                                    <div>
+                                        <label class="uk-form-label" for="overview_measurefreq"><span swac_lang="data_anomalies_measurefreq">Expected interval (seconds)</span> <span class="uk-text-muted" uk-icon="icon: info; ratio: 0.8" uk-tooltip="data_anomalies_info_measurefreq" tabindex="0"></span></label>
+                                        <input id="overview_measurefreq" name="measurefreq" class="uk-input uk-form-small" type="number" min="1" step="1" placeholder="data_anomalies_auto">
+                                    </div>
+                                    <div>
+                                        <div class="uk-text-bold uk-text-small"><span swac_lang="data_anomalies_rateofchange">Changes too fast</span> <span class="uk-text-muted" uk-icon="icon: info; ratio: 0.8" uk-tooltip="data_anomalies_info_rateofchange" tabindex="0"></span></div>
+                                        <label class="uk-form-label" for="overview_maxdelta"><span swac_lang="data_anomalies_maxdelta">Max. change per minute</span> <span class="uk-text-muted" uk-icon="icon: info; ratio: 0.8" uk-tooltip="data_anomalies_info_maxdelta" tabindex="0"></span></label>
+                                        <input id="overview_maxdelta" name="maxdelta" class="uk-input uk-form-small" type="number" min="0" step="any" placeholder="data_anomalies_auto">
+                                    </div>
+                                    <div>
+                                        <div class="uk-text-bold uk-text-small"><span swac_lang="data_anomalies_flatline">Constant for too long</span> <span class="uk-text-muted" uk-icon="icon: info; ratio: 0.8" uk-tooltip="data_anomalies_info_flatline" tabindex="0"></span></div>
+                                        <label class="uk-form-label" for="overview_minduration"><span swac_lang="data_anomalies_minduration">Min. duration (minutes)</span> <span class="uk-text-muted" uk-icon="icon: info; ratio: 0.8" uk-tooltip="data_anomalies_info_minduration" tabindex="0"></span></label>
+                                        <input id="overview_minduration" name="minduration" class="uk-input uk-form-small" type="number" min="1" step="1" placeholder="data_anomalies_auto">
+                                        <label class="uk-form-label" for="overview_epsilon"><span swac_lang="data_anomalies_epsilon">Tolerance</span> <span class="uk-text-muted" uk-icon="icon: info; ratio: 0.8" uk-tooltip="data_anomalies_info_epsilon" tabindex="0"></span></label>
+                                        <input id="overview_epsilon" name="epsilon" class="uk-input uk-form-small" type="number" min="0" step="any" placeholder="data_anomalies_auto">
+                                    </div>
+                                    <div>
+                                        <div class="uk-text-bold uk-text-small"><span swac_lang="data_anomalies_oscillation">Jumps between extremes</span> <span class="uk-text-muted" uk-icon="icon: info; ratio: 0.8" uk-tooltip="data_anomalies_info_oscillation" tabindex="0"></span></div>
+                                        <label class="uk-form-label" for="overview_window"><span swac_lang="data_anomalies_window">Window (number of values)</span> <span class="uk-text-muted" uk-icon="icon: info; ratio: 0.8" uk-tooltip="data_anomalies_info_window" tabindex="0"></span></label>
+                                        <input id="overview_window" name="window" class="uk-input uk-form-small" type="number" min="3" step="1" placeholder="data_anomalies_auto">
+                                        <label class="uk-form-label" for="overview_minchanges"><span swac_lang="data_anomalies_minchanges">Min. direction changes</span> <span class="uk-text-muted" uk-icon="icon: info; ratio: 0.8" uk-tooltip="data_anomalies_info_minchanges" tabindex="0"></span></label>
+                                        <input id="overview_minchanges" name="minchanges" class="uk-input uk-form-small" type="number" min="2" step="1" placeholder="data_anomalies_auto">
+                                        <label class="uk-form-label" for="overview_minamplitude"><span swac_lang="data_anomalies_minamplitude">Min. amplitude (% of range)</span> <span class="uk-text-muted" uk-icon="icon: info; ratio: 0.8" uk-tooltip="data_anomalies_info_minamplitude" tabindex="0"></span></label>
+                                        <input id="overview_minamplitude" name="minamplitude" class="uk-input uk-form-small" type="number" min="1" max="100" step="1" placeholder="data_anomalies_auto">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </form>
 
                 <div class="uk-margin">

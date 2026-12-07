@@ -560,23 +560,25 @@ function executeAnalysis(event) {
     });
 }
 
+/**
+ * Fills the advanced settings from the URL, e.g. when coming from the anomaly overview.
+ */
+function fillSettingsFromUrl() {
+    let params = new URLSearchParams(window.location.search);
+    for (let input of document.querySelectorAll('#anomalies_form input[type="number"]')) {
+        let name = input.name || input.id.replace('anomalies_', '');
+        if (params.get(name))
+            input.value = params.get(name);
+    }
+}
+
 function initialise() {
+    fillSettingsFromUrl();
     updateCheckParams();
 
     let form = document.querySelector('#anomalies_form');
     form.addEventListener('submit', executeAnalysis);
     document.querySelector('.anomalies_zoomreset').addEventListener('click', resetZoom);
-    form.addEventListener('reset', function () {
-        // Wait until the browser has reset the inputs (the period goes back to the Dataselect preset)
-        setTimeout(function () {
-            let comp = getSourceComponent();
-            if (comp)
-                comp.setSelection('');
-            selectAllChecks();
-            setStatus('');
-            clearResult();
-        }, 0);
-    });
     // Old results do not match a new selection
     document.addEventListener('swac_' + anomaliesOptions.sourceId + '_dataselect_changed', function () {
         setStatus('');
