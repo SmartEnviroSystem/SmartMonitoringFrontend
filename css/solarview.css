@@ -1,0 +1,14 @@
+/* Nur für sites/datavisus/solarview.html: auf dem Handy die volle Breite nutzen */
+@media (max-width: 640px) {
+    /* global.css setzt links und rechts 100px mit !important */
+    .section {
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+        padding-top: 16px;
+    }
+
+    /* Versionsanzeige von SWAC ragt sonst rechts hinaus und macht die Seite breiter als den Bildschirm */
+    .swac_version {
+        display: none;
+    }
+}
