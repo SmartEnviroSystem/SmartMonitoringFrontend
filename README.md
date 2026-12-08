@@ -165,11 +165,14 @@ das Mockup ist die Vorlage, die Komponente liefert die echten Daten dahinter.
   Der Bewölkungsindex k = ghi / Clear-Sky erscheint nur bei einer Spalte `ghi` (waagerechte
   Fläche); beim Suntracker steht stattdessen „k nur für ghi (waagerechte Fläche)“.
 - **Weitere Messwerte:** nur wenn gewählt, ein Diagramm je Einheit (z. B. °C).
-- **Kompass:** Rose mit Pfeil zur Sonne (zur gewählten Uhrzeit), darunter Azimut, Himmelsrichtung, Höhe
-  und Standort. Unter 640 px Breite steht er oben in der Komponente und ist so breit wie der Bildschirm.
-  Mit Kompass-Sensor dreht sich die Rose mit dem Handy (iOS: Knopf „Kompass aktivieren“), sonst ist
-  Norden oben. Der Sensor geht im Browser nur über HTTPS (oder `localhost`). Einfacher Stand: Handy
-  waagerecht halten; die Missweisung (magnetisch/geografisch Nord) wird nicht korrigiert.
+- **Kompass** (Karte unter der Auswahl, neben den Kennzahlen; `?view=compass` zeigt nur ihn, bildschirmfüllend):
+  Rose mit Sonne und Pfeil, Richtung, Sonnenhöhe, Standort. „Kompass starten“ fragt Ausrichtung und Standort
+  ab (in dieser Reihenfolge, weil iOS die Ausrichtung nur direkt im Klick erlaubt) und zeigt danach die Sonne
+  von jetzt. Mit Standort rechnet nur der Kompass für die eigene Position (sie bleibt im Browser), die
+  Diagramme bleiben beim Gerät. Mit Sensor dreht sich die Rose, dazu „Sonne 35° rechts/links“ oder „direkt vor
+  dir“ (unter 10°). Ohne Erlaubnis: Standort der Seite und Norden oben. Beides geht nur über HTTPS oder
+  `localhost`. Grenzen: Handy waagerecht halten, Missweisung nicht korrigiert.
+- `css/solarview.css` hebt auf dem Handy den 100-px-Rand aus `global.css` nur für diese Seite auf.
 - **Vergleichstage:** Tabelle mit Aufgang, wahrem Mittag, Untergang, Mittagshöhe, Tageslänge;
   Klick auf eine Zeile öffnet den Tag. Darunter Link zum Diagramm-Kalender des Monats.
 - In allen Zeitdiagrammen setzt Klicken oder Ziehen die Uhrzeit; der Tooltip zeigt berechnete Höhe
