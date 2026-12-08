@@ -784,6 +784,10 @@ var app_en = {
 
     appName: "",
 
-    total_km: "Total kilometers"
+    total_km: "Total kilometers",
+    samplingrate_description: 'Displays the measurement intervals for each time measurement.',
+    samplingrate_description_1: 'The display shows the measurement intervals in seconds.',
+    samplingrate_information: 'The higher or lower a point is relative to the previous measurement point, the farther or closer it is from the previous one.',
+    samplingrate_information_1: 'Several points in a line indicate a uniform measurement taken at equal intervals.'
 };
 export default app_en;
