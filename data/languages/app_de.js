@@ -757,6 +757,10 @@ var app_de = {
     appName: "",
     
     
-    total_km: "Gesamtkilometer"
+    total_km: "Gesamtkilometer",
+    samplingrate_description: 'Zeigt die Messabstände der einzelnen Zeitmessungen an.',
+    samplingrate_description_1: 'Die Anzeige zeigt die Messabstände in Sekunden an.',
+    samplingrate_information: 'Je höher oder tiefer ein Punkt vom voherigem Messpunkt entfernt ist, desto weiter oder näher ist dieser vom voherigem entfernt.',
+    samplingrate_information_1: 'Mehrere Punkte in einer Linie deuten auf eine gleichmäßige Messung hin, die in gleichen Abständen erfolgt ist.'
 };
 export default app_de;
