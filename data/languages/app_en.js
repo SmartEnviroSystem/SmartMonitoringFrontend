@@ -329,6 +329,7 @@ var app_en = {
 
     data_heatmap_title: 'Data > Heatmap',
     data_heatmap_headline: 'Heatmap',
+    data_heatmap_datetime: 'Date and time',
     data_heatmap_selection: 'Select a device and a measured quantity to display the heatmap.',
     data_heatmap_information: 'Information',
     data_heatmap_readings: 'Each row shows a reading and its timestamp. The color shows how high or low the reading is compared with the other readings.',

@@ -264,6 +264,7 @@ var app_de = {
     
     data_heatmap_title: 'Daten > Heatmap',
     data_heatmap_headline: 'Heatmap',
+    data_heatmap_datetime: 'Datum und Uhrzeit',
     data_heatmap_selection: 'Wähle ein Gerät und eine Messgröße aus, um die Heatmap anzuzeigen.',
     data_heatmap_information: 'Information',
     data_heatmap_readings: 'Jede Zeile zeigt eine Messung mit ihrem Zeitpunkt. An der Farbe des Messwerts kannst du erkennen, wie hoch oder niedrig er im Vergleich zu den anderen Werten liegt.',
