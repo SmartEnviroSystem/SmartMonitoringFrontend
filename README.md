@@ -149,7 +149,7 @@ Sonnenstand am Standort eines Geräts (Ticket #56): berechnet und gemessen im Ve
 Aussehen, Anordnung und Bedienung wie das Mockup `solarview-concept/mockup/index.html` (Team-Repo);
 das Mockup ist die Vorlage, die Komponente liefert die echten Daten dahinter.
 
-- **Auswahl:** Ort (Gerätestandort aus `tbl_location` oder „Manuelle Koordinaten …“ mit Zeitzone),
+- **Auswahl:** Ort (Gerätestandort aus `tbl_location`, „Mein Standort“ oder „Manuelle Koordinaten …“ mit Zeitzone),
   Datum ‹ › Heute, Uhrzeit-Regler mit Zone (z. B. „MESZ = UTC+2“), Jetzt, ▶ Tag abspielen,
   Vergleichsbahnen, Messwerte des Geräts. Hinweise (Zeitumstellung, fehlender Standort) gelb darunter.
 - **Kennzahlen:** Sonnenhöhe, Azimut, Aufgang, wahrer Mittag, Untergang, Tageslänge, Einstrahlung
@@ -165,13 +165,15 @@ das Mockup ist die Vorlage, die Komponente liefert die echten Daten dahinter.
   Der Bewölkungsindex k = ghi / Clear-Sky erscheint nur bei einer Spalte `ghi` (waagerechte
   Fläche); beim Suntracker steht stattdessen „k nur für ghi (waagerechte Fläche)“.
 - **Weitere Messwerte:** nur wenn gewählt, ein Diagramm je Einheit (z. B. °C).
-- **Kompass** (Karte unter der Auswahl, neben den Kennzahlen; `?view=compass` zeigt nur ihn, bildschirmfüllend):
-  Rose mit Sonne und Pfeil, Richtung, Sonnenhöhe, Standort. „Kompass starten“ fragt Ausrichtung und Standort
-  ab (in dieser Reihenfolge, weil iOS die Ausrichtung nur direkt im Klick erlaubt) und zeigt danach die Sonne
-  von jetzt. Mit Standort rechnet nur der Kompass für die eigene Position (sie bleibt im Browser), die
-  Diagramme bleiben beim Gerät. Mit Sensor dreht sich die Rose, dazu „Sonne 35° rechts/links“ oder „direkt vor
-  dir“ (unter 10°). Ohne Erlaubnis: Standort der Seite und Norden oben. Beides geht nur über HTTPS oder
-  `localhost`. Grenzen: Handy waagerecht halten, Missweisung nicht korrigiert.
+- **Kompass** (Karte unter der Auswahl, neben den Kennzahlen): Rose mit Sonne und Pfeil, Richtung,
+  Sonnenhöhe, Ort und Zeit. Er zeigt immer Datum, Uhrzeit und Ort der Seite, mit denselben Werten wie die
+  Kacheln. „Kompass starten“ fragt nur die Ausrichtung des Handys ab: Die Rose dreht sich mit, dazu „Sonne 35°
+  rechts/links“ oder „direkt vor dir“ (unter 10°); ohne Sensor ist Norden oben. Für die echte Sonne am Himmel
+  vorher „Jetzt“ drücken. Grenzen: Handy waagerecht halten, Missweisung nicht korrigiert.
+- **`?view=compass`** (oder „Vollbild“): nur der Kompass. Es gelten `date` und `time` aus der URL, nur ohne beide „jetzt“.
+- **Mein Standort** (Eintrag in der Ort-Liste): fragt die Position ab und rechnet die ganze Seite dafür. Sie bleibt
+  im Browser und steht nicht in der URL; nach dem Neuladen gilt wieder der Gerätestandort. Die Messwerte kommen
+  weiter vom Gerät. Standort und Sensor gehen nur über HTTPS oder `localhost`.
 - `css/solarview.css` hebt auf dem Handy den 100-px-Rand aus `global.css` nur für diese Seite auf.
 - **Vergleichstage:** Tabelle mit Aufgang, wahrem Mittag, Untergang, Mittagshöhe, Tageslänge;
   Klick auf eine Zeile öffnet den Tag. Darunter Link zum Diagramm-Kalender des Monats.
