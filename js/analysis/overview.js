@@ -43,8 +43,8 @@ function getCategories() {
     return {
         // Green: everything is fine
         normal: {label: getText('data_overview_normal', 'Normal'), color: '#2ca02c'},
-        outlier: {label: getText('data_overview_outlier', 'Outlier'), color: '#d62728', icon: 'warning'},
-        jump: {label: getText('data_overview_jump', 'Jump'), color: '#d62728', icon: 'bolt'},
+        // Spikes and steps, named like the check on the detail page
+        rateofchange: {label: getText('data_anomalies_rateofchange', 'Changes too fast'), color: '#d62728', icon: 'bolt'},
         flatline: {label: getText('data_anomalies_flatline', 'Constant for too long'), color: '#ff7f0e', icon: 'minus'},
         oscillation: {label: getText('data_anomalies_oscillation', 'Jumping between extremes'), color: '#9467bd', icon: 'anomaly-pulse'},
         // Grey without icon, the same as in the data availability

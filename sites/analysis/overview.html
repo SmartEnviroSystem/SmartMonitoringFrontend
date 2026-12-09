@@ -36,9 +36,8 @@
         <div class="section">
             <article class="uk-article">
                 <h1 class="uk-heading-bullet" swac_lang="data_overview_headline">Anomaly overview</h1>
-                <p class="uk-article-meta" swac_lang="data_overview_desc">Checks all measured values of the selected devices and shows the most important anomaly per period. Click a coloured cell to see the details.</p>
 
-                <form id="overview_form" class="uk-form-stacked" autocomplete="off">
+                <form id="overview_form" class="uk-form-stacked uk-margin-top" autocomplete="off">
                     <!-- Without rasterdata (device type 5): thousands of values per point in time are no time series -->
                     <div id="overview_source" swa="Dataselect FROM tbl_observedobject WHERE filter=data_collection,nis AND filter=ootype_id,neq,5 AND order=name,ASC" required></div>
                     <div class="uk-margin-top">
