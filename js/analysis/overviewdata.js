@@ -125,17 +125,31 @@ export function bucketLabels(buckets, bucket) {
  * @param {Object} options Further options of the Heatmap, e.g. {fillWidth: true}
  */
 export async function renderHeatmap(gridId, container, rows, labels, categories, options = {}) {
-    let previous = document.getElementById(gridId);
+    await renderComponent(gridId, container, 'Heatmap', rows,
+            Object.assign({mode: 'categories', categories: categories, attributeOrder: labels}, options));
+}
+
+/**
+ * Shows a SWAC component with the data in the container, instead of the previous one.
+ *
+ * @param {String} id Id of the component, the data is in window[id + '_data'], the options in window[id + '_options']
+ * @param {DOMElement} container Element the component is placed in
+ * @param {String} componentName e.g. Heatmap or Charts
+ * @param {Object[]} data Datasets
+ * @param {Object} options Options of the component
+ */
+export async function renderComponent(id, container, componentName, data, options) {
+    let previous = document.getElementById(id);
     if (previous && previous.swac_comp)
         previous.swac_comp.delete();
     // SWAC keeps loaded sets and only fills in missing keys on the next load,
-    // the old columns and values would stay
-    delete Model.store[gridId + '_data'];
-    window[gridId + '_data'] = rows;
-    window[gridId + '_options'] = Object.assign({mode: 'categories', categories: categories, attributeOrder: labels}, options);
+    // the old values would stay
+    delete Model.store[id + '_data'];
+    window[id + '_data'] = data;
+    window[id + '_options'] = options;
     let requestor = document.createElement('div');
-    requestor.id = gridId;
-    requestor.setAttribute('swa', 'Heatmap FROM ' + gridId + '_data OPTIONS ' + gridId + '_options');
+    requestor.id = id;
+    requestor.setAttribute('swa', componentName + ' FROM ' + id + '_data OPTIONS ' + id + '_options');
     container.replaceChildren(requestor);
     await new ViewHandler().load(requestor);
 }

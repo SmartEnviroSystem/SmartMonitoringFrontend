@@ -1,11 +1,14 @@
-import {getText, buildSeries, requestOverview, bucketLabels, renderHeatmap, runWhenPreselected} from '../analysis/overviewdata.js';
+import {getText, buildSeries, requestOverview, bucketLabels, renderHeatmap, renderComponent, runWhenPreselected} from '../analysis/overviewdata.js';
 
 // Data availability: when the selected devices have values, and when all of them
 // have values at the same time. SmartDataLyser delivers the exact periods with
 // values per device, the common periods are calculated here.
 var availabilityOptions = {
     sourceId: 'availability_source',
-    gridId: 'availability_grid'
+    gridId: 'availability_grid',
+    timelineId: 'availability_timeline',
+    // Height of one row of the timeline in pixels
+    timelineRowHeight: 34
 };
 
 // Last answer, needed to zoom into a clicked cell
@@ -13,7 +16,9 @@ var availabilityState = {
     result: null,
     names: {},
     labels: [],
-    requestNo: 0
+    requestNo: 0,
+    // Ids of the devices hidden with the eye button, they stay hidden when paging
+    hidden: new Set()
 };
 
 // Id of the row with the common periods, the first row of the Heatmap
@@ -75,20 +80,6 @@ function formatTime(time) {
     return date.toLocaleString(undefined, format);
 }
 
-function renderCommonPeriods(common, deviceCount) {
-    let area = document.querySelector('.availability_common');
-    if (deviceCount < 2) {
-        area.textContent = getText('data_availability_twodevices', 'Show at least two devices to see common periods.');
-        return;
-    }
-    if (common.length === 0) {
-        area.textContent = getText('data_availability_nocommon', 'No common period in the selected period.');
-        return;
-    }
-    area.textContent = getText('data_availability_commonperiods', 'Common periods') + ': '
-            + common.map(([from, until]) => formatTime(from) + ' – ' + formatTime(until)).join(' · ');
-}
-
 /**
  * Draws the Heatmap from the last answer.
  */
@@ -110,14 +101,81 @@ async function renderAvailability() {
         labels.forEach((label, index) => set[label] = cellValue(periods, bounds[index][0], bounds[index][1], null, 'partial'));
         return set;
     });
-    let common = result.rows.length > 1 ? result.rows.map(row => toPeriods(row.coverage)).reduce(intersect) : [];
+    // Hidden devices do not count for the common periods
+    let shown = result.rows.filter(row => !availabilityState.hidden.has(row.id));
+    let common = shown.length > 1 ? shown.map(row => toPeriods(row.coverage)).reduce(intersect) : [];
     if (result.rows.length > 1) {
         let set = {id: COMMON_ID, name: getText('data_availability_common', 'All at the same time')};
         labels.forEach((label, index) => set[label] = cellValue(common, bounds[index][0], bounds[index][1], 'common', 'commonpartial'));
         rows.unshift(set);
     }
-    renderCommonPeriods(common, result.rows.length);
-    await renderHeatmap(availabilityOptions.gridId, document.querySelector('.availability_result'), rows, labels, getCategories());
+    // Full width as in the anomaly overview, every device row gets an eye button
+    await renderHeatmap(availabilityOptions.gridId, document.querySelector('.availability_result'), rows, labels, getCategories(),
+            {fillWidth: true, rowToggle: result.rows.map(row => row.id), hiddenRows: [...availabilityState.hidden]});
+    await renderTimeline(result, shown, common);
+}
+
+/**
+ * Draws the exact periods with data as timeline: one row per shown device
+ * (and the common periods), one bar per period, the time on top.
+ *
+ * @param {Object} result Answer of SmartDataLyser
+ * @param {Object[]} shown Rows of the devices that are not hidden
+ * @param {Number[][]} common Common periods [from, until] in milliseconds
+ */
+async function renderTimeline(result, shown, common) {
+    let categories = getCategories();
+    let sets = [];
+    // A row without periods gets one set without period, so it is still shown
+    let addRow = function (name, periods, color) {
+        for (let period of periods.length > 0 ? periods : [null])
+            sets.push({id: sets.length + 1, name: name, period: period, color: color});
+    };
+    if (result.rows.length > 1)
+        addRow(categories.common.label, common, categories.common.color);
+    for (let row of shown)
+        addRow(availabilityState.names[row.id] || row.name, toPeriods(row.coverage), categories.normal.color);
+    let container = document.querySelector('.availability_timeline');
+    let rowCount = new Set(sets.map(set => set.name)).size;
+    // Colour per bar from its set, the timeline has only one data source
+    let color = context => (context.raw && context.raw.color) || categories.normal.color;
+    window['Barchart_' + availabilityOptions.timelineId + '_options'] = {
+        indexAxis: 'y',
+        // Width to height, so every row gets the same height
+        aspectRatio: (container.clientWidth || 1000) / (rowCount * availabilityOptions.timelineRowHeight + 40),
+        legend: {display: false},
+        // The view always shows the selected period, the mouse wheel scrolls the page
+        zoom: false,
+        tooltip: {callbacks: {
+            title: items => items[0].raw.name,
+            label: item => formatTime(item.raw.period[0]) + ' – ' + formatTime(item.raw.period[1])
+        }},
+        scales: {
+            y: {title: {display: false}},
+            x_period: {type: 'time', position: 'top', min: new Date(result.start).getTime(), max: new Date(result.end).getTime(),
+                title: {display: false},
+                // Same labels as the columns of the Heatmap
+                time: {unit: result.bucket},
+                ticks: {callback: value => bucketLabels([value], result.bucket)[0]}}
+        }
+    };
+    await renderComponent(availabilityOptions.timelineId, container, 'Charts', sets, {
+        xAxisAttrName: 'name',
+        yAxisAttrNames: ['period'],
+        sourceColors: {[availabilityOptions.timelineId + '_data_period']: color},
+        plugins: new Map([['Barchart', {id: 'Barchart', active: true}]])
+    });
+}
+
+/**
+ * A device was hidden or shown with the eye button: the common periods are calculated again.
+ */
+function toggleDevice(event) {
+    if (event.detail.hidden)
+        availabilityState.hidden.add(event.detail.set.id);
+    else
+        availabilityState.hidden.delete(event.detail.set.id);
+    renderAvailability();
 }
 
 async function createAvailability(event) {
@@ -170,6 +228,7 @@ function zoomIn(event) {
 function initialise() {
     document.querySelector('#availability_form').addEventListener('submit', createAvailability);
     document.addEventListener('swac_' + availabilityOptions.gridId + '_heatmap_cell_clicked', zoomIn);
+    document.addEventListener('swac_' + availabilityOptions.gridId + '_heatmap_row_toggled', toggleDevice);
     runWhenPreselected(availabilityOptions.sourceId, createAvailability);
 }
 
