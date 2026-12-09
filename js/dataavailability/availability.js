@@ -32,8 +32,9 @@ function setStatus(message, loading = false) {
 function getCategories() {
     return {
         normal: {label: getText('data_availability_available', 'Data available'), color: '#2ca02c'},
-        // Same name and look as in the anomaly overview: data with gaps in the period
-        partial: {label: getText('data_overview_missing', 'Data gap'), color: '#6b7280'},
+        // Same name as in the anomaly overview: data with gaps in the period.
+        // Yellow-orange, grey looked too much like the purple of the common row.
+        partial: {label: getText('data_overview_missing', 'Data gap'), color: '#f5b041'},
         common: {label: getText('data_availability_common', 'All at the same time'), color: '#7f77dd', icon: 'link'},
         commonpartial: {label: getText('data_availability_commonpartial', 'Partly with gaps'), color: '#cecbf6', icon: 'link'}
     };
@@ -57,16 +58,35 @@ function intersect(first, second) {
 }
 
 /**
- * @returns full if the periods cover the whole bucket, partial if they cover a part, otherwise undefined (no data)
+ * @returns Share of the bucket the periods cover, from 0 to 1
  */
-function cellValue(periods, from, until, full, partial) {
+function coveredShare(periods, from, until) {
     let covered = 0;
     for (let [periodFrom, periodUntil] of periods)
         covered += Math.max(0, Math.min(periodUntil, until) - Math.max(periodFrom, from));
     // One second tolerance, SmartDataLyser delivers whole seconds
-    if (covered >= until - from - 1000)
-        return full;
-    return covered > 0 ? partial : undefined;
+    return covered >= until - from - 1000 ? 1 : covered / (until - from);
+}
+
+/**
+ * Sets the cells of a Heatmap row: full if the periods cover the whole bucket,
+ * partial if they cover a part, otherwise undefined (no data).
+ * If shares is given, the share of partial cells is noted there, key: id|label.
+ */
+function fillCells(set, periods, labels, bounds, full, partial, shares = null) {
+    labels.forEach(function (label, index) {
+        let share = coveredShare(periods, bounds[index][0], bounds[index][1]);
+        set[label] = share === 1 ? full : share > 0 ? partial : undefined;
+        if (shares && share > 0 && share < 1)
+            shares.set(set.id + '|' + label, share);
+    });
+}
+
+/**
+ * @returns Percentage rounded down, so a cell with a gap never shows 100%
+ */
+function percentText(share) {
+    return share < 0.01 ? '<1%' : Math.floor(share * 100) + '%';
 }
 
 /**
@@ -95,10 +115,10 @@ async function renderAvailability() {
             Math.min(index + 1 < result.buckets.length ? new Date(result.buckets[index + 1]).getTime() : end, end)]);
     // The key of every column is always set, also for no data (undefined),
     // otherwise the Heatmap drops columns
+    let shares = new Map();
     let rows = result.rows.map(function (row) {
-        let periods = toPeriods(row.coverage);
         let set = {id: row.id, name: availabilityState.names[row.id] || row.name};
-        labels.forEach((label, index) => set[label] = cellValue(periods, bounds[index][0], bounds[index][1], null, 'partial'));
+        fillCells(set, toPeriods(row.coverage), labels, bounds, null, 'partial', shares);
         return set;
     });
     // Hidden devices do not count for the common periods
@@ -106,12 +126,20 @@ async function renderAvailability() {
     let common = shown.length > 1 ? shown.map(row => toPeriods(row.coverage)).reduce(intersect) : [];
     if (result.rows.length > 1) {
         let set = {id: COMMON_ID, name: getText('data_availability_common', 'All at the same time')};
-        labels.forEach((label, index) => set[label] = cellValue(common, bounds[index][0], bounds[index][1], 'common', 'commonpartial'));
+        // Without percentages, they are only shown for the devices
+        fillCells(set, common, labels, bounds, 'common', 'commonpartial');
         rows.unshift(set);
     }
-    // Full width as in the anomaly overview, every device row gets an eye button
-    await renderHeatmap(availabilityOptions.gridId, document.querySelector('.availability_result'), rows, labels, getCategories(),
-            {fillWidth: true, rowToggle: result.rows.map(row => row.id), hiddenRows: [...availabilityState.hidden]});
+    // Full width as in the anomaly overview, every device row gets an eye button.
+    // The top left cell names the columns (month, day, hour), partly covered device cells show their percentage.
+    await renderHeatmap(availabilityOptions.gridId, document.querySelector('.availability_result'), rows, labels, getCategories(), {
+        fillWidth: true, rowToggle: result.rows.map(row => row.id), hiddenRows: [...availabilityState.hidden],
+        cornerLabel: getText('data_bucket_' + result.bucket, result.bucket),
+        cellText: function (set, label) {
+            let share = shares.get(set.id + '|' + label);
+            return share === undefined ? null : percentText(share);
+        }
+    });
     await renderTimeline(result, shown, common);
 }
 

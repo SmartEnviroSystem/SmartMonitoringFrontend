@@ -184,6 +184,12 @@ var app_en = {
     data_availability_available: 'Data available',
     data_availability_common: 'All at the same time',
     data_availability_commonpartial: 'Partly with gaps',
+    data_bucket_minute: 'Minute',
+    data_bucket_hour: 'Hour',
+    data_bucket_day: 'Day',
+    data_bucket_week: 'Calendar week',
+    data_bucket_month: 'Month',
+    data_bucket_year: 'Year',
 
     data_list_title: 'Data > List',
     data_list_desc: 'Here you see the list of available data for the selected object.',

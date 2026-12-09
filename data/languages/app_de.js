@@ -345,6 +345,12 @@ var app_de = {
     data_availability_available: 'Daten vorhanden',
     data_availability_common: 'Alle gleichzeitig',
     data_availability_commonpartial: 'Teilweise mit Lücken',
+    data_bucket_minute: 'Minute',
+    data_bucket_hour: 'Stunde',
+    data_bucket_day: 'Tag',
+    data_bucket_week: 'Kalenderwoche',
+    data_bucket_month: 'Monat',
+    data_bucket_year: 'Jahr',
     
     data_api_title: 'Daten > API',
     data_api_desc: 'Der Zugriff auf die Daten &uuml;ber die API ist aktiv. Sie k&ouml;nnen die API nutzen, um auf die Daten mit dritten Programmen zuzugreifen.',
