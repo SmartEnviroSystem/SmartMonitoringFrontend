@@ -5,7 +5,6 @@ var anomaliesOptions = {
     sourceId: 'anomalies_source',
     checksId: 'anomalies_checks',
     storage: 'smartmonitoring',
-    smartdataUrl: '/SmartData',
     lyserUrl: '/SmartDataLyser/smartdatalyser/anomaly/',
     seriesColor: '#1e87f0',
     checkColors: {
@@ -138,7 +137,8 @@ function updateCheckParams() {
 function buildRequests() {
     let source = getSource();
     let common = new URLSearchParams({
-        smartdataurl: anomaliesOptions.smartdataUrl,
+        // The SmartData address comes from configuration.js, as on the other pages
+        smartdataurl: window.swac.config.globalparams.smartdataurlnenc,
         storage: anomaliesOptions.storage,
         collection: source.collection,
         dateattribute: source.timeAttr,
@@ -301,7 +301,7 @@ function loadSeries() {
         params.append('filter', source.filter);
     params.append('filter', timeAttr + ',gt,' + source.from);
     params.append('filter', timeAttr + ',lt,' + source.to);
-    let url = anomaliesOptions.smartdataUrl + '/smartdata/records/' + encodeURIComponent(collection) + '?' + params.toString();
+    let url = window.swac.config.globalparams.smartdataurlnenc + '/smartdata/records/' + encodeURIComponent(collection) + '?' + params.toString();
 
     return fetch(url).then(function (response) {
         if (!response.ok)

@@ -5,7 +5,6 @@ import Model from '/SWAC/swac/Model.js';
 // for the overview of the selected devices and shows it as categorical Heatmap.
 const overviewDefaults = {
     lyserUrl: '/SmartDataLyser/smartdatalyser/anomaly/overview',
-    smartdataUrl: '/SmartData',
     storage: 'smartmonitoring',
     numericTypes: ['int2', 'int4', 'int8', 'float4', 'float8', 'numeric', 'decimal'],
     excludedAttributes: ['id', 'oo_id', 'pos_accuracy', 'pos_altitude_accuracy', 'pos_heading', 'pos_speed']
@@ -58,7 +57,8 @@ export async function requestOverview(selection, series, detectors = true, param
     let response = await fetch(overviewDefaults.lyserUrl, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(Object.assign({smartdataurl: overviewDefaults.smartdataUrl, storage: overviewDefaults.storage,
+        // The SmartData address comes from configuration.js, as on the other pages
+        body: JSON.stringify(Object.assign({smartdataurl: window.swac.config.globalparams.smartdataurlnenc, storage: overviewDefaults.storage,
             start: selection.from, end: selection.to, bucket: UNIT_BUCKETS[selection.unit] || null,
             detectors: detectors, series: series}, parameters))
     });
