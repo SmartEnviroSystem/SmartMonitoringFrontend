@@ -35,6 +35,20 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
     const snapshot = log => {
         const details = node('details');
         details.appendChild(node('summary', text('job_history_details')));
+        const metadata = details.appendChild(node('dl', null, 'uk-description-list'));
+        const reused = log.resultreused === true || log.resultreused === 'true' || log.resultreused === 1;
+        const notReused = log.resultreused === false || log.resultreused === 'false' || log.resultreused === 0;
+        const values = [
+            ['job_history_reused', text(reused ? 'job_history_yes' : notReused ? 'job_history_no' : 'job_history_not_recorded')],
+            ['job_history_valid_until', log.resultvaliduntil ?? text('job_history_not_recorded')],
+            ['job_history_input_origin', log.inputfromrunid ?? text('job_history_not_recorded')],
+            ['job_history_replay_origin', log.replayofrunid ?? text('job_history_not_recorded')]
+        ];
+        if (log.replayreason) values.push(['job_history_replay_reason', log.replayreason]);
+        for (const [label, value] of values) {
+            metadata.appendChild(node('dt', text(label)));
+            metadata.appendChild(node('dd', value));
+        }
         const fields = {runid: log.runid, parentrunid: log.parentrunid, attempt: log.attempt,
             input: log.input, result: log.result};
         for (const [key, value] of Object.entries(fields)) {
@@ -71,11 +85,13 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
             const body = await replay(chainrunid);
             if (!Array.isArray(body.plan?.plan)) throw new Error(text('job_history_invalid_plan'));
             target.replaceChildren(info('job_history_preview_note'));
+            if (!body.plan.plan.length) target.appendChild(info('job_history_nothing_to_resume'));
             target.appendChild(table(['job_history_step', 'job_column_name', 'job_history_plan_action'],
                 body.plan.plan.map(step => {
                     const actions = {
                         'skip': 'job_history_plan_skip',
                         're-execute': 'job_history_plan_execute',
+                        'reuse': 'job_history_plan_reuse',
                         're-execute (finished; force required to re-run)': 'job_history_plan_force',
                         're-execute (before resume point, unfinished)': 'job_history_plan_unfinished'
                     };
