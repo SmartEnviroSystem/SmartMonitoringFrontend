@@ -1,0 +1,15 @@
+export default {
+    data_api_title: 'Daten > API',
+    data_api_desc: 'Der Zugriff auf die Daten &uuml;ber die API ist aktiv. Sie k&ouml;nnen die API nutzen, um auf die Daten mit dritten Programmen zuzugreifen.',
+    data_api_json_single: 'Einzelne Datens&auml;tze als JSON',
+    data_api_json_single_desc: 'Mit dem nachfolgenden Code können Sie einzlene Datens&auml;tze abrufen. Der Platzhalter [id] muss durch die Datensatz-ID ersetzt werden.',
+    data_api_json_multi: 'Mehrere Datens&auml;tze als JSON',
+    data_api_json_multi_desc: 'Mit dem nachfolgenden Code können Sie alle Datens&auml;tze abrufen. Es gibt eine automatisch berechnete Maximalmenge an abrufbaren Datens&auml;tzen. Nutzen Sie für einen effienteren Zugriff den Abruf in Teilen z.B. nach Zeitspannen.',
+    data_api_csv_single: 'Einzelne Datens&auml;tze als CSV',
+    data_api_csv_single_desc: 'Sie k&ouml;nnen die Daten im CSV Format abrufen, indem Sie die Anfrage mit dem Header "Content-Type" mit Wert "text/csv" verwenden. Der Platzhalter [id] muss durch die Datensatz-ID ersetzt werden.',
+    data_api_csv_multi: 'Mehrere Datens&auml;tze als CSV',
+    data_api_csv_multi_desc: 'Sie k&ouml;nnen die Daten im CSV Format abrufen, indem Sie die Anfrage mit dem Header "Content-Type" mit Wert "text/csv" verwenden. Es gibt eine automatisch berechnete Maximalmenge an abrufbaren Datens&auml;tzen. Nutzen Sie für einen effienteren Zugriff den Abruf in Teilen z.B. nach Zeitspannen.',
+    data_api_js_example: 'Beispiel mit JavaScript',
+    data_api_smartdata_title: 'SmartData f&uuml;r weitere M&ouml;glichkeiten',
+    data_api_smartdata_desc: 'Weitere Details, wie die m&ouml;glichen Einschr&auml;nkungen f&uuml;r Abfragen entnehmen Sie bitte der <a href="https://github.com/FlorianFehring/SmartData/wiki" target="help">SmartData-Dokumentation</a>.',
+}
