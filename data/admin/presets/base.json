@@ -728,6 +728,14 @@
                             "active": true
                         },
                         {
+                            "id": 706,
+                            "name": "menu_data_analysis_availability",
+                            "rfrom": "*",
+                            "rto": "dataavailability/availability.html",
+                            "parent": 700,
+                            "active": true
+                        },
+                        {
                             "id": 800,
                             "name": "menu_datamap",
                             "rfrom": "*",
