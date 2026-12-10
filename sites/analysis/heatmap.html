@@ -22,6 +22,16 @@
         <div class="section">
             <article class="uk-article">
                 <h1 class="uk-heading-bullet" swac_lang="data_heatmap_headline">Heatmap</h1>
+                <p swac_lang="data_heatmap_selection">Select a device and a measured quantity to display the heatmap.</p>
+                <h2 swac_lang="data_heatmap_information">Information</h2>
+                <p swac_lang="data_heatmap_readings">Each row shows a reading and its timestamp. The color shows how high or low the reading is compared with the other readings.</p>
+                <p swac_lang="data_heatmap_legend">The legend shows the colors for the minimum, median, and maximum values.</p>
+                <p swac_lang="data_heatmap_limits">When the limits are calculated automatically, each color range has an upper limit. The highest range includes the maximum.</p>
+                <ul>
+                    <li swac_lang="data_heatmap_low">Low values = (minimum + median) / 2</li>
+                    <li swac_lang="data_heatmap_middle">Middle values = (median + maximum) / 2</li>
+                    <li swac_lang="data_heatmap_high">High values = maximum</li>
+                </ul>
                 <!-- Device and measured value, see SWAC component Dataselect. The heatmap loads as soon as both are selected. -->
                 <div id="heatmap_source" class="uk-margin" swa="Dataselect FROM tbl_observedobject WHERE filter=data_collection,nis AND order=name,ASC"></div>
                 <div class="heatmap_loading uk-margin" hidden>
