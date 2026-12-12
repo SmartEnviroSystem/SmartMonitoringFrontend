@@ -542,6 +542,7 @@ var app_de = {
     min_temp: 'min. Temperatur',
     max_temp: 'max. Temperatur',
     ts: 'Zeitstempel',
+    data_heatmap_datetime: 'Datum und Uhrzeit',
     temp: 'Temperatur',
     noCollection: 'Keine Datenerfassung',
     loading: 'Wird geladen...',
