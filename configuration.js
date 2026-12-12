@@ -11,6 +11,7 @@ var SmartMonitoring = {
 
 var SWAC_config = {
     lang: 'de',
+    application: 'HELIOS',
     notifyDuration: 5000,
     debugmode: true,
     alwaysClearStats: true,

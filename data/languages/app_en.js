@@ -123,8 +123,7 @@ var app_en = {
     data_charts_overview: 'Time series',
     data_charts_filter_desc: 'Filters and aggregation change the displayed data series.',
 
-    data_collect_title: 'Data > Collection',
-    data_collect_deactivated: 'Manual data entry is not active for this object.',
+    
 
     data_compare_title: 'Data > Comparison',
     data_compare_headline: 'Data Comparison',
@@ -286,20 +285,7 @@ var app_en = {
     data_sources_contact: 'Contact person',
     data_sources_responsible: 'Publisher',
 
-    data_api_title: 'Data > API',
-    data_api_desc: 'Access to the data via API is active. You can use the API to access the data with third-party programs.',
-    data_api_json_single: 'Single datasets as JSON',
-    data_api_json_single_desc: 'Use the following code to retrieve single datasets. Replace the placeholder [id] with the dataset ID.',
-    data_api_json_multi: 'Multiple datasets as JSON',
-    data_api_json_multi_desc: 'Use the following code to retrieve all datasets. There is an automatically calculated maximum number of retrievable datasets. For efficient access, retrieve data in parts, e.g., by time spans.',
-    data_api_csv_single: 'Single datasets as CSV',
-    data_api_csv_single_desc: 'You can retrieve the data in CSV format by using the request with the header "Content-Type" set to "text/csv". Replace the placeholder [id] with the dataset ID.',
-    data_api_csv_multi: 'Multiple datasets as CSV',
-    data_api_csv_multi_desc: 'You can retrieve the data in CSV format by using the request with the header "Content-Type" set to "text/csv". There is an automatically calculated maximum number of retrievable datasets. For efficient access, retrieve data in parts, e.g., by time spans.',
-    data_api_js_example: 'Example with JavaScript',
-    data_api_smartdata_title: 'SmartData for more possibilities',
-    data_api_smartdata_desc: 'For more details, including possible limitations for queries, please refer to the SmartData documentation.',
-
+    
     data_pipelines_title: 'Data > Pipelines',
     data_pipelines_desc: 'Data pipelines allow the creation and control of data flows. A data source, a processing node (e.g., a script), and a target table are specified. Pipelines make experiments easier to document and trace.',
     data_pipelines_new: 'Create new data pipeline',
@@ -432,33 +418,13 @@ var app_en = {
     object_dashboard_showcases_title: 'Showcases',
     object_dashboard_showcases_desc: 'Here you can see examples of how you can display data with SmartMonitoring.',
 
-    object_list_title: 'Object > Managed Objects',
-    object_list_headline: 'Managed Objects',
+    
 
     object_map_title: 'Object > Map',
 
     object_scheme_title: 'Object > Schema',
 
-    object_view_title: 'Object > View',
-    object_view_overview: 'Overview',
-    object_view_collect: 'Collect data',
-    object_view_showdata: 'Show data',
-    object_view_visualisation: 'Visualize data',
-    object_view_attributes_desc: 'The following data can be recorded by this object:',
-    object_view_objectmap: 'Show on object map',
-    object_view_datamap: 'Show on dataset map',
-    object_view_todevice: 'Open device',
-    object_view_objectscheme: 'Object schema',
-    object_view_datastatistic: 'Data statistics',
-    object_view_dataupload: 'Upload data',
-    object_view_datasync: 'Data synchronization',
-    object_view_datasurvey: 'Survey',
-    object_view_datacompare: 'Data comparison',
-    object_view_datacharts: 'Charts',
-    object_view_mediagallery: 'Media gallery',
-    object_view_mediaupload: 'Media upload',
-    object_view_dataapi: 'Data API',
-    object_view_datacollection: 'Data table',
+    
 
     object_metadata_title: 'Object > Metadata',
     object_metadata_updaterate_manuel: 'The metadata is updated manually.',
@@ -513,15 +479,8 @@ var app_en = {
     missingperiods_link: 'Link to retrieve missing data statistics (json)',
     'Number of missing': 'Number missing',
     about_help_title: 'About > Help',
-    about_imprint_title: 'About > Imprint',
-    about_imprint_disclaimer: 'Disclaimer',
-    about_imprint_disclaimer_txt: 'We are liable for the contents of this application according to legal regulations. No guarantee or liability is assumed for the correctness or completeness of the contents and information provided in this application. In particular, the recorded and displayed measurement values may be subject to measurement errors.',
-    about_privacy_title: 'About > Privacy',
-    about_system_title: 'About > System Information',
-    about_system_frontend_desc: 'The SmartMonitoringFrontend provides a web interface for managing and viewing measuring devices and their data.',
-    about_system_frontend_wiki: 'To the frontend wiki',
-    about_system_backend_desc: 'The backend of SmartMonitoring is based on various backend components of the SmartEnvironment* ecosystem. SmartData and SmartDataLyser are used.',
-
+    
+    
     admin_functions_title: 'Administration > Manage Functions',
     adm_functions: 'Functions',
     adm_functionsdesc: 'Manage the functions that should be available in this SmartMonitoring installation.',
