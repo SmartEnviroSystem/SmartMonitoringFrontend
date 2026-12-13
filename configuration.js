@@ -20,6 +20,7 @@ var SWAC_config = {
         baseurl: baseurl,
         smartdataurlnenc: baseurl + '/SmartData',
         smartdataurl: encodeURIComponent(baseurl) + '%2FSmartData',
+        jobExecutionUrl: '/SmartDataJobs/smartdatajobs/jobexecution/',
         measurefreq: 10,
         data_collection: '[DATA_COLLECTION]'
     },

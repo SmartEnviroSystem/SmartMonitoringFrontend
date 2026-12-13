@@ -1,3 +1,5 @@
+import {settings} from './effects.js';
+import {mountList} from './effectview.js';
 import ViewHandler from '/SWAC/swac/ViewHandler.js';
 import {ensureJobViewAvailable} from './jobavailability.js';
 import {enabled, pipelineMembers, pipelinesForJob, normalizeJobStates} from './jobruntime.js';
@@ -10,11 +12,12 @@ export async function createJobList(container, {
     fromName = 'datajobs',
     fromWheres = {},
     objectId,
+    object,
     relations,
     loadRelations = loadJobRelations,
-    apiBase = '/SmartDataJobs/smartdatajobs/jobexecution/',
-    smartdataurl = '/SmartData',
-    storage = 'smartmonitoring',
+    apiBase = settings().apiBase,
+    smartdataurl = settings().smartdataurl,
+    storage = fromWheres.storage || settings().storage,
     collection = 'datajobs',
     refreshInterval = 5000
 } = {}) {
@@ -22,6 +25,15 @@ export async function createJobList(container, {
         throw new Error('Joblist requires a container with a unique id.');
     if (!await ensureJobViewAvailable(container, {smartdataurl})) return null;
 
+    if (storage !== settings().storage && fromName === collection) {
+        fromName = smartdataurl.replace(/\/$/, '') + '/smartdata/records/' + encodeURIComponent(collection)
+            + '?storage=' + encodeURIComponent(storage);
+        fromWheres = {...fromWheres};
+        delete fromWheres.storage;
+    }
+    const manual = new Set();
+    let assignmentError = false;
+    let effectsView;
     let pipelines = [];
     let pipelineStates = new Map();
     let topologyError = '';
@@ -37,12 +49,18 @@ export async function createJobList(container, {
     if (objectId != null) {
         if (!/^\d+$/.test(String(objectId)))
             throw new Error('Invalid monitoring object id.');
-        const assignments = await window.swac.Model.load({
-            fromName: collection + '_join_oo',
-            fromWheres: {storage, filter: 'oo_id,eq,' + objectId}
-        });
-        const ids = new Set(assignments.getSets().filter(link => link?.datajob_id != null)
-            .map(link => String(link.datajob_id)));
+        try {
+            const assignments = await window.swac.Model.load({
+                fromName: collection + '_join_oo',
+                fromWheres: {storage, filter: 'oo_id,eq,' + objectId}
+            });
+            for (const link of assignments.getSets()) {
+                if (link?.datajob_id != null) manual.add(String(link.datajob_id));
+            }
+        } catch {
+            assignmentError = true;
+        }
+        const ids = new Set(manual);
         if (ids.size) {
             relations = relations ?? await loadRelations(null, {collection, storage});
             allEdges = relations;
@@ -68,7 +86,8 @@ export async function createJobList(container, {
         }
     }
 
-    const response = await fetch(new URL('../../sites/datajobs/joblist.html', import.meta.url));
+    const template = new URL('../../sites/datajobs/joblist.html', import.meta.url);
+    const response = await fetch(template, {cache: 'no-store'});
     if (!response.ok)
         throw new Error('Could not load joblist.html: ' + response.status);
     container.innerHTML = await response.text();
@@ -219,7 +238,7 @@ export async function createJobList(container, {
     window[list.id + '_options'] = {
         rowHover: true,
         showWhenNoData: true,
-        customAfterAddSet: () => queueMicrotask(() => { if (view) render(); }),
+        customAfterAddSet: () => queueMicrotask(() => { if (view) { render(); effectsView?.render(); } }),
         plugins: new Map([
             ['TableFilter', {id: 'TableFilter', active: true, caseSensitive: false, defaultMatch: 'contains'}],
             ['TableSort', {id: 'TableSort', active: true}],
@@ -271,6 +290,18 @@ export async function createJobList(container, {
     view = list.swac_comp;
 
     window.swac.lang.translateAll(container);
+    if (assignmentError) {
+        const notice = document.createElement('p');
+        notice.className = 'uk-alert-warning';
+        notice.textContent = window.swac.lang.getTranslationForId('core.sourceerror')
+            .replace('%source%', collection + '_join_oo');
+        container.prepend(notice);
+    }
+    effectsView = mountList(container, {
+        apiBase, smartdataurl, storage, collection, headers: view.options.fromHeaders,
+        storages: objectId == null ? [storage] : [...new Set([storage, ...settings().storages])]
+    }, rows, object, manual, renderHeaders);
+    view.refreshJobEffects = effectsView.refresh;
     render();
     await refresh();
     // Poll only while this instance is attached; no global lifecycle changes.
@@ -359,8 +390,7 @@ export async function createJobList(container, {
     function rows() {
         return [...list.querySelectorAll('tr.swac_repeatedForSet')].filter(row => row.swac_dataset);
     }
-    function render() {
-        const {scrollX, scrollY} = window;
+    function renderHeaders() {
         for (const th of list.querySelectorAll('th[data-job-column]')) {
             // Preserve TableFilter's input and its original attribute key.
             const node = th.firstChild;
@@ -369,6 +399,10 @@ export async function createJobList(container, {
         }
         const actionHeader = list.querySelector('.swac_tableactions_header');
         if (actionHeader) update(actionHeader, 'textContent', text('job_column_actions'));
+    }
+    function render() {
+        const {scrollX, scrollY} = window;
+        renderHeaders();
         for (const row of rows()) {
             const info = current(row.swac_dataset);
             const startButton = row.querySelector(`button[id^="${CSS.escape(container.id + '_play_')}"]`);
