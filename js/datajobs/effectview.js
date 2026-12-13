@@ -186,8 +186,9 @@ export function mountDetails(container, context, id) {
 
 export function mountList(container, context, rows, object, manual, onLanguageChange) {
     const targets = objectTargets(object, settings());
-    const panel = element('section', text('usage_loading'), 'uk-margin uk-overflow-auto');
+    const panel = element('section', '', 'uk-margin uk-overflow-auto');
     if (targets.length) {
+        panel.textContent = text('usage_loading');
         panel.setAttribute('swac_lang', 'job_effect_usage_loading');
         container.append(panel);
     }
