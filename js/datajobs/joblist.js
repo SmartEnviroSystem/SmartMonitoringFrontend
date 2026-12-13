@@ -392,9 +392,13 @@ export async function createJobList(container, {
     }
     function renderHeaders() {
         for (const th of list.querySelectorAll('th[data-job-column]')) {
-            // Preserve TableFilter's input and its original attribute key.
+            // The heading can already be translated when TableFilter creates its input.
+            const column = th.dataset.jobColumn;
+            const input = th.querySelector('input[swac_table_filter_attrname]');
+            if (input && input.getAttribute('swac_table_filter_attrname') !== column)
+                input.setAttribute('swac_table_filter_attrname', column);
             const node = th.firstChild;
-            const title = text('job_column_' + th.getAttribute('data-job-column').replace(/^job_/, ''));
+            const title = text('job_column_' + column.replace(/^job_/, ''));
             if (node?.nodeType === 3 && node.nodeValue !== title) node.nodeValue = title;
         }
         const actionHeader = list.querySelector('.swac_tableactions_header');

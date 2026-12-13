@@ -48,6 +48,12 @@ function badge(effect, compact = false) {
     const caption = element('span', compact ? node.title : label(effect), 'uk-margin-small-left');
     caption.hidden = compact;
     node.append(symbol, caption);
+    // Keep the API kind searchable alongside the translated caption.
+    if (icons.has(type)) {
+        const alias = element('span', ' ' + type + ' ');
+        alias.hidden = true;
+        node.append(alias);
+    }
     return node;
 }
 
