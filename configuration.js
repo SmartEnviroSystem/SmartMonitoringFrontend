@@ -16,8 +16,8 @@ var SWAC_config = {
     debug: '',
     globalparams: {
         baseurl: baseurl,
-        smartdataurlnenc: baseurl + '/SmartData',
-        smartdataurl: encodeURIComponent(baseurl) + '%2FSmartData',
+        smartdataurlnenc: 'https://scl.hsbi.de/SmartDataHELIOS',
+        smartdataurl: encodeURIComponent('https://scl.hsbi.de/SmartDataHELIOS'),
         measurefreq: 10,
         data_collection: '[DATA_COLLECTION]'
     },
@@ -25,6 +25,16 @@ var SWAC_config = {
     startuptests: [
     ],
     datasources: [
+        {
+            // Public HELIOS data, only reading. The menu comes from the local SmartData.
+            url: "https://scl.hsbi.de/SmartDataHELIOS/smartdata/[iface]/[fromName]?storage=smartmonitoring",
+            interfaces: {
+                get: ['GET', 'records'],
+                list: ['GET', 'records'],
+                defs: ['GET', 'collection']
+            },
+            exclude: ['getCollections', 'tbl_navigationroute']
+        },
         {
             url: "/SmartData/smartdata/[iface]/[fromName]?storage=smartmonitoring",
             interfaces: {
