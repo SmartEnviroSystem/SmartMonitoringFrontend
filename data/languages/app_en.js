@@ -401,6 +401,7 @@ var app_en = {
     data_overview_execute: 'Create overview',
     data_overview_running: 'Checking the devices ...',
     data_overview_skipped: 'No checkable values',
+    data_overview_notable: 'Data table not found',
     data_overview_error: 'The overview could not be created',
     data_overview_normal: 'Normal',
     data_overview_missing: 'Data gap',

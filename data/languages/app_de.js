@@ -333,6 +333,7 @@ var app_de = {
     data_overview_execute: 'Übersicht erstellen',
     data_overview_running: 'Die Geräte werden geprüft ...',
     data_overview_skipped: 'Keine prüfbaren Messwerte',
+    data_overview_notable: 'Datentabelle nicht gefunden',
     data_overview_error: 'Die Übersicht konnte nicht erstellt werden',
     data_overview_normal: 'Unauffällig',
     data_overview_missing: 'Datenlücke',

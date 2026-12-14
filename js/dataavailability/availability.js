@@ -1,4 +1,4 @@
-import {getText, buildSeries, requestOverview, bucketLabels, renderHeatmap, renderComponent, runWhenPreselected} from '../analysis/overviewdata.js';
+import {getText, buildSeries, rowMessages, notCheckedText, errorText, requestOverview, bucketLabels, renderHeatmap, renderComponent, runWhenPreselected} from '../analysis/overviewdata.js';
 
 // Data availability: when the selected devices have values, and when all of them
 // have values at the same time. SmartDataLyser delivers the exact periods with
@@ -15,6 +15,9 @@ var availabilityOptions = {
 var availabilityState = {
     result: null,
     names: {},
+    // Devices that could not be checked, with their message, and the selected devices in order
+    notChecked: [],
+    order: [],
     labels: [],
     requestNo: 0,
     // Ids of the devices hidden with the eye button, they stay hidden when paging
@@ -121,6 +124,15 @@ async function renderAvailability() {
         fillCells(set, toPeriods(row.coverage), labels, bounds, null, 'partial', shares);
         return set;
     });
+    // Devices without data table show their message instead of the tiles, they have no eye
+    // button and do not count for the common periods
+    for (let device of availabilityState.notChecked) {
+        let set = {id: device.id, name: device.name};
+        labels.forEach(label => set[label] = undefined);
+        rows.push(set);
+    }
+    let position = Object.fromEntries(availabilityState.order.map((device, index) => [device.id, index]));
+    rows.sort((first, second) => position[first.id] - position[second.id]);
     // Hidden devices do not count for the common periods
     let shown = result.rows.filter(row => !availabilityState.hidden.has(row.id));
     let common = shown.length > 1 ? shown.map(row => toPeriods(row.coverage)).reduce(intersect) : [];
@@ -135,6 +147,7 @@ async function renderAvailability() {
     await renderHeatmap(availabilityOptions.gridId, document.querySelector('.availability_result'), rows, labels, getCategories(), {
         fillWidth: true, rowToggle: result.rows.map(row => row.id), hiddenRows: [...availabilityState.hidden],
         cornerLabel: getText('data_bucket_' + result.bucket, result.bucket),
+        rowMessages: rowMessages(availabilityState.notChecked, result.rows),
         cellText: function (set, label) {
             let share = shares.get(set.id + '|' + label);
             return share === undefined ? null : percentText(share);
@@ -161,8 +174,13 @@ async function renderTimeline(result, shown, common) {
     };
     if (result.rows.length > 1)
         addRow(categories.common.label, common, categories.common.color);
-    for (let row of shown)
-        addRow(availabilityState.names[row.id] || row.name, toPeriods(row.coverage), categories.normal.color);
+    // Rows in the order of the selection, devices without data table stay empty
+    let periods = new Map(shown.map(row => [row.id, toPeriods(row.coverage)]));
+    availabilityState.notChecked.forEach(device => periods.set(device.id, []));
+    for (let device of availabilityState.order) {
+        if (periods.has(device.id))
+            addRow(device.name, periods.get(device.id), categories.normal.color);
+    }
     let container = document.querySelector('.availability_timeline');
     let rowCount = new Set(sets.map(set => set.name)).size;
     // Colour per bar from its set, the timeline has only one data source
@@ -219,11 +237,11 @@ async function createAvailability(event) {
     try {
         // Only the timestamps are needed, the database groups them. With a measured value
         // selected only timestamps where it is not empty count.
-        let {series, skipped} = await buildSeries(selection, false);
+        let built = await buildSeries(selection, false);
+        let series = built.series;
         series.forEach(curSeries => curSeries.notnull = selection.attribute || null);
-        let messages = skipped.length > 0 ? [getText('data_overview_skipped', 'No checkable values') + ': ' + skipped.join(', ')] : [];
         if (series.length === 0) {
-            setStatus(messages.join(' '));
+            setStatus(notCheckedText(built.notChecked));
             return;
         }
         let result = await requestOverview(selection, series, false);
@@ -231,14 +249,13 @@ async function createAvailability(event) {
             return;
         availabilityState.result = result;
         availabilityState.names = Object.fromEntries(series.map(curSeries => [curSeries.id, curSeries.name]));
+        availabilityState.notChecked = built.notChecked;
+        availabilityState.order = selection.sets;
+        // Messages of single devices are shown in their row
         await renderAvailability();
-        for (let row of availabilityState.result.rows) {
-            if (row.error)
-                messages.push(availabilityState.names[row.id] + ': ' + row.error);
-        }
-        setStatus(messages.join(' '));
+        setStatus('');
     } catch (error) {
-        setStatus(getText('data_overview_error', 'The overview could not be created') + ' - ' + error.message);
+        setStatus(getText('data_overview_error', 'The overview could not be created') + ' - ' + errorText(error));
     }
 }
 
