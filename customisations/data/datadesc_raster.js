@@ -11,6 +11,8 @@
 var datadesc_raster = {
     VIS006: {
         txt_title: 'VIS006 - Sichtbar 0,6 µm (%)',
+        unit: '%',
+        txt_unit: 'Reflexion in Prozent',
         txt_desc: 'Reflexion im sichtbaren Licht: {voc}. Wolken sind hell, nachts ist alles dunkel.',
         txt_uknw: 'unbekannt',
         col_uknw: '#808080',
@@ -24,6 +26,8 @@ var datadesc_raster = {
     },
     VIS008: {
         txt_title: 'VIS008 - Nahes Infrarot 0,8 µm (%)',
+        unit: '%',
+        txt_unit: 'Reflexion in Prozent',
         txt_desc: 'Reflexion im nahen Infrarot: {voc}. Wolken und Pflanzen sind hell.',
         txt_uknw: 'unbekannt',
         col_uknw: '#808080',
@@ -37,6 +41,8 @@ var datadesc_raster = {
     },
     HRV: {
         txt_title: 'HRV - Sichtbar hochaufgelöst (%)',
+        unit: '%',
+        txt_unit: 'Reflexion in Prozent',
         txt_desc: 'Reflexion im hochaufgelösten sichtbaren Kanal: {voc}.',
         txt_uknw: 'unbekannt',
         col_uknw: '#808080',
@@ -50,6 +56,8 @@ var datadesc_raster = {
     },
     IR_016: {
         txt_title: 'IR_016 - Infrarot 1,6 µm (%)',
+        unit: '%',
+        txt_unit: 'Reflexion in Prozent',
         txt_desc: 'Reflexion bei 1,6 µm: {voc}. Unterscheidet Wasser- und Eiswolken.',
         txt_uknw: 'unbekannt',
         col_uknw: '#808080',
@@ -63,6 +71,8 @@ var datadesc_raster = {
     },
     IR_134: {
         txt_title: 'IR_134 - Infrarot 13,4 µm (K)',
+        unit: 'K',
+        txt_unit: 'Helligkeitstemperatur in Kelvin',
         txt_desc: 'Helligkeitstemperatur: {voc}. Kalt sind hohe Wolken, warm ist der Boden. Funktioniert auch nachts.',
         txt_uknw: 'unbekannt',
         col_uknw: '#808080',
@@ -76,6 +86,8 @@ var datadesc_raster = {
     },
     WV_062: {
         txt_title: 'WV_062 - Wasserdampf 6,2 µm (K)',
+        unit: 'K',
+        txt_unit: 'Helligkeitstemperatur in Kelvin',
         txt_desc: 'Wasserdampf in der oberen Atmosphäre: {voc}. Kalt bedeutet feucht, warm bedeutet trocken.',
         txt_uknw: 'unbekannt',
         col_uknw: '#808080',
@@ -88,6 +100,8 @@ var datadesc_raster = {
     },
     WV_073: {
         txt_title: 'WV_073 - Wasserdampf 7,3 µm (K)',
+        unit: 'K',
+        txt_unit: 'Helligkeitstemperatur in Kelvin',
         txt_desc: 'Wasserdampf in der mittleren Atmosphäre: {voc}. Kalt bedeutet feucht, warm bedeutet trocken.',
         txt_uknw: 'unbekannt',
         col_uknw: '#808080',

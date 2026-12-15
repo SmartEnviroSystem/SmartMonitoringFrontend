@@ -11,6 +11,7 @@ var SmartMonitoring = {
 
 var SWAC_config = {
     lang: 'de',
+    application: 'HELIOS',
     notifyDuration: 5000,
     debugmode: true,
     alwaysClearStats: true,
@@ -19,6 +20,7 @@ var SWAC_config = {
         baseurl: baseurl,
         smartdataurlnenc: baseurl + '/SmartData',
         smartdataurl: encodeURIComponent(baseurl) + '%2FSmartData',
+        jobExecutionUrl: '/SmartDataJobs/smartdatajobs/jobexecution/',
         measurefreq: 10,
         data_collection: '[DATA_COLLECTION]'
     },

@@ -2,10 +2,28 @@ document.addEventListener('swac_components_complete', async () => {
     const container = document.getElementById('job_details');
     try {
         const {ensureJobViewAvailable} = await import('./jobavailability.js');
-        if (!await ensureJobViewAvailable(container)) return;
+        const {settings, instance} = await import('./effects.js');
+        const context = settings();
+        const params = new URLSearchParams(location.search);
+        const id = params.get('id');
+        const storage = params.get('storage') ?? context.storage;
+        if (!/^\d+$/.test(id) || !context.storages.includes(storage)) throw new Error('Invalid job');
+        if (!await ensureJobViewAvailable(container, context)) return;
         const {default: ViewHandler} = await import('/SWAC/swac/ViewHandler.js');
-        container.setAttribute('swa', container.dataset.swa);
+        // SWAC appends WHERE arguments to the configured storage. Use a single
+        // explicit records URL for jobs from an additional configured storage.
+        const source = instance(context.smartdataurl) + '/smartdata/records/datajobs?storage=' + encodeURIComponent(storage);
+        container.setAttribute('swa', storage === context.storage ? container.dataset.swa
+            : 'Present FROM ' + source + ' WHERE filter=id,eq,' + id);
+        let readable = false;
+        window.job_details_options = {
+            customAfterAddSet(set) { if (String(set.id) === id) readable = true; }
+        };
         await new ViewHandler().load(container);
+        if (readable && container.swac_comp) {
+            const {mountDetails} = await import('./effectview.js');
+            mountDetails(container, {...context, storage, headers: container.swac_comp.options.fromHeaders}, id);
+        }
     } catch (error) {
         console.error('Job details could not be loaded.', error);
         container.removeAttribute('swa');
