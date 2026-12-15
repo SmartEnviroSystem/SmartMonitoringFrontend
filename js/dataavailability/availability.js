@@ -1,3 +1,4 @@
+import {openMenu} from './navigation.js';
 import {getText, buildSeries, rowMessages, notCheckedText, errorText, requestOverview, bucketLabels, renderHeatmap, renderComponent, runWhenPreselected} from '../analysis/overviewdata.js';
 
 // Data availability: when the selected devices have values, and when all of them
@@ -270,9 +271,27 @@ function zoomIn(event) {
     document.getElementById(availabilityOptions.sourceId).swac_comp.setPeriod(new Date(availabilityState.result.buckets[index]), unit);
 }
 
+function openCell(event) {
+    const {result, labels, hidden} = availabilityState;
+    const index = labels.indexOf(event.detail.attribute);
+    if (!result || index < 0)
+        return;
+
+    // Preserve the local timestamp format used by the database.
+    const normalize = value => value.length === 16 ? value + ':00' : value;
+    const start = [result.start, result.buckets[index]].map(normalize).sort().at(-1);
+    const end = [result.end, result.buckets[index + 1] ?? result.end].map(normalize).sort()[0];
+    const selector = document.getElementById(availabilityOptions.sourceId).swac_comp;
+    const checkedDevices = new Set(result.rows.map(row => String(row.id)));
+    const devices = selector.getSelection().sets.map(item => item.set).filter(device =>
+        String(event.detail.set.id) === String(COMMON_ID) ? checkedDevices.has(String(device.id)) && !hidden.has(device.id)
+            : String(device.id) === String(event.detail.set.id));
+    const zoom = ['year', 'month', 'day'].includes(result.bucket) ? () => zoomIn(event) : null;
+    openMenu(devices, start, end, zoom);
+}
 function initialise() {
     document.querySelector('#availability_form').addEventListener('submit', createAvailability);
-    document.addEventListener('swac_' + availabilityOptions.gridId + '_heatmap_cell_clicked', zoomIn);
+    document.addEventListener('swac_' + availabilityOptions.gridId + '_heatmap_cell_clicked', openCell);
     document.addEventListener('swac_' + availabilityOptions.gridId + '_heatmap_row_toggled', toggleDevice);
     runWhenPreselected(availabilityOptions.sourceId, createAvailability);
 }
