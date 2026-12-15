@@ -107,7 +107,6 @@ export default {
     job_start: "Nur diesen Job starten",
     job_start_pipeline: "Gesamte Pipeline starten",
     job_stop_pipeline: "Gesamte Pipeline stoppen",
-    job_pipeline_run: "Pipeline-Lauf",
     job_replay: "Job erneut starten",
     job_stop: "Job beenden"
 };

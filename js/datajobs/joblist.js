@@ -516,12 +516,7 @@ export async function createJobList(container, {
         actionError = '';
         render();
         try {
-            const response = await request(action, targetId ?? id);
-            if (action === 'startPipeline' && response.chainrunid) {
-                const notice = document.createElement('span');
-                notice.textContent = text('job_pipeline_run') + ' ' + response.chainrunid;
-                UIkit.notification({message: notice.innerHTML, status: 'primary'});
-            }
+            await request(action, targetId ?? id);
             actionErrors.delete(id);
             if (action === 'stop' || action === 'stopPipeline') {
                 const pipeline = pipelineFor(record);
