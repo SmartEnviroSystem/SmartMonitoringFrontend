@@ -1,4 +1,4 @@
-import {getText, buildSeries, requestOverview, bucketLabels, renderHeatmap, runWhenPreselected} from './overviewdata.js';
+import {getText, buildSeries, rowMessages, notCheckedText, errorText, requestOverview, bucketLabels, renderHeatmap, runWhenPreselected} from './overviewdata.js';
 
 // Anomaly overview: checks all numeric columns of the selected devices at
 // SmartDataLyser and shows the most important anomaly per period as categorical Heatmap.
@@ -56,8 +56,10 @@ function getCategories() {
  * @param {Object} result Answer of SmartDataLyser
  * @param {Object} names Device names by id. The names in the answer lose
  *  everything after a quotation mark (JSON output of ResponseObjectBuilder).
+ * @param {Object[]} notChecked Devices that could not be checked, they get a row with their message
+ * @param {Object[]} order Selected devices, the rows keep their order
  */
-async function renderGrid(result, names) {
+async function renderGrid(result, names, notChecked, order) {
     let labels = bucketLabels(result.buckets, result.bucket);
     overviewState = {labels: labels, buckets: result.buckets, bucket: result.bucket, start: result.start, end: result.end, cells: {}};
     // Heatmap categories: null = normal, undefined = no data. The key is always set,
@@ -70,8 +72,17 @@ async function renderGrid(result, names) {
         });
         return set;
     });
+    // Devices without data table or checkable values show their message instead of the tiles
+    for (let device of notChecked) {
+        let set = {id: device.id, name: device.name};
+        labels.forEach(label => set[label] = undefined);
+        rows.push(set);
+    }
+    let position = Object.fromEntries(order.map((device, index) => [device.id, index]));
+    rows.sort((first, second) => position[first.id] - position[second.id]);
     // At most 31 columns (days of a month), so the tiles can fill the whole width
-    await renderHeatmap(overviewOptions.gridId, document.querySelector('.overview_result'), rows, labels, getCategories(), {fillWidth: true});
+    await renderHeatmap(overviewOptions.gridId, document.querySelector('.overview_result'), rows, labels, getCategories(),
+            {fillWidth: true, rowMessages: rowMessages(notChecked, result.rows)});
 }
 
 async function createOverview(event) {
@@ -85,10 +96,10 @@ async function createOverview(event) {
     let requestNo = ++lastRequestNo;
     setStatus(getText('data_overview_running', 'Checking the devices ...'), true);
     try {
-        let {series, skipped} = await buildSeries(selection);
-        let messages = skipped.length > 0 ? [getText('data_overview_skipped', 'No checkable values') + ': ' + skipped.join(', ')] : [];
+        let built = await buildSeries(selection);
+        let series = built.series;
         if (series.length === 0) {
-            setStatus(messages.join(' '));
+            setStatus(notCheckedText(built.notChecked));
             return;
         }
         // SmartDataLyser expects numbers and the duration in seconds, it is entered in minutes
@@ -99,14 +110,11 @@ async function createOverview(event) {
         if (requestNo !== lastRequestNo)
             return;
         let names = Object.fromEntries(series.map(curSeries => [curSeries.id, curSeries.name]));
-        await renderGrid(result, names);
-        for (let row of result.rows) {
-            if (row.error)
-                messages.push(names[row.id] + ': ' + row.error);
-        }
-        setStatus(messages.join(' '));
+        // Messages of single devices are shown in their row
+        await renderGrid(result, names, built.notChecked, selection.sets);
+        setStatus('');
     } catch (error) {
-        setStatus(getText('data_overview_error', 'The overview could not be created') + ' - ' + error.message);
+        setStatus(getText('data_overview_error', 'The overview could not be created') + ' - ' + errorText(error));
     }
 }
 
