@@ -1,6 +1,5 @@
 import {openMenu} from './navigation.js';
 import {getText, buildSeries, rowMessages, notCheckedText, errorText, requestOverview, bucketLabels, renderHeatmap, renderComponent, runWhenPreselected} from '../analysis/overviewdata.js?v=20261214';
-import {loadHeliosWindow} from './helios.js';
 
 // Data availability: when the selected devices have values, and when all of them
 // have values at the same time. SmartDataLyser delivers the exact periods with
@@ -49,13 +48,14 @@ function toPeriods(coverage) {
 
 function intersect(first, second) {
     let common = [];
-    for (let [from1, until1] of first) {
-        for (let [from2, until2] of second) {
-            let from = Math.max(from1, from2);
-            let until = Math.min(until1, until2);
-            if (until > from)
-                common.push([from, until]);
-        }
+    // Coverage intervals are sorted and disjoint. Scan both lists once.
+    let i=0, j=0;
+    while (i<first.length && j<second.length) {
+        const from=Math.max(first[i][0],second[j][0]);
+        const until=Math.min(first[i][1],second[j][1]);
+        if (from<until) common.push([from,until]);
+        if (first[i][1]<second[j][1]) i++;
+        else j++;
     }
     return common;
 }
@@ -94,9 +94,9 @@ function percentText(share) {
 /**
  * Seconds are shown when they are not 0, otherwise short gaps would look like one point in time.
  */
-function formatTime(time, timeZone) {
+function formatTime(time) {
     let date = new Date(time);
-    let format = {timeZone, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'};
+    let format = {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'};
     if (date.getSeconds() !== 0)
         format.second = '2-digit';
     return date.toLocaleString(undefined, format);
@@ -107,14 +107,7 @@ function formatTime(time, timeZone) {
  */
 async function renderAvailability() {
     let result = availabilityState.result;
-    if (result.timeZone) {
-        const description = document.querySelector('.availability-page .uk-article-meta');
-        const key = result.step === 1 ? 'data_availability_minutes' : 'data_availability_helios_desc';
-        description.setAttribute('swac_lang', key);
-        description.textContent = getText(key, description.textContent);
-    }
-    let labels = result.timeZone ? result.buckets.map(value => clockTime(value, result.timeZone))
-            : bucketLabels(result.buckets, result.bucket);
+    let labels = bucketLabels(result.buckets, result.bucket);
     availabilityState.labels = labels;
     let start = new Date(result.start).getTime();
     let end = new Date(result.end).getTime();
@@ -152,7 +145,7 @@ async function renderAvailability() {
     // The top left cell names the columns (month, day, hour), partly covered device cells show their percentage.
     await renderHeatmap(availabilityOptions.gridId, document.querySelector('.availability_result'), rows, labels, getCategories(), {
         fillWidth: true, rowToggle: result.rows.map(row => row.id), hiddenRows: [...availabilityState.hidden],
-        cornerLabel: result.step ? result.step + ' min' : getText('data_bucket_' + result.bucket, result.bucket),
+        cornerLabel: getText('data_bucket_' + result.bucket, result.bucket),
         rowMessages: rowMessages(availabilityState.notChecked, result.rows),
         cellText: function (set, label) {
             let share = shares.get(set.id + '|' + label);
@@ -162,9 +155,7 @@ async function renderAvailability() {
     await renderTimeline(result, shown, common, rows, bounds);
 }
 
-function clockTime(value, timeZone) {
-    return new Intl.DateTimeFormat('de-DE', {timeZone, hour: '2-digit', minute: '2-digit'}).format(value);
-}
+
 
 /**
  * Draws the exact periods with data as timeline: one row per shown device
@@ -222,7 +213,7 @@ async function renderTimeline(result, shown, common, rows, bounds) {
         zoom: false,
         tooltip: {callbacks: {
             title: items => items[0].raw.name,
-            label: item => item.raw.period ? item.raw.period.map(t => formatTime(t, result.timeZone)).join(' – ') : ''
+            label: item => item.raw.period ? item.raw.period.map(t => formatTime(t)).join(' – ') : ''
         }},
         scales: {
             y: {title: {display: false}},
@@ -230,8 +221,7 @@ async function renderTimeline(result, shown, common, rows, bounds) {
                 title: {display: false},
                 // Same labels as the columns of the Heatmap
                 time: {unit: result.bucket},
-                ticks: {stepSize: result.step || 1, callback: value => result.timeZone
-                    ? clockTime(value, result.timeZone) : bucketLabels([value], result.bucket)[0]}}
+                ticks: {stepSize: 1, callback: value => bucketLabels([value], result.bucket)[0]}}
         }
     };
     await renderComponent(availabilityOptions.timelineId, container, 'Charts', sets, {
@@ -305,22 +295,6 @@ function openCell(event) {
     if (!result || index < 0)
         return;
 
-    if (result.timeZone) {
-        const start = result.buckets[index];
-        const end = result.buckets[index + 1] ?? result.end;
-        const selected = event.detail.set.id;
-        // HELIOS IDs belong to a different database. Keep the detail view in the archive.
-        const devices = result.rows.filter(row => selected === COMMON_ID
-            ? !hidden.has(row.id) : row.id === selected);
-        const zoom = result.step > 1 ? async () => {
-            availabilityState.result = {...result, start, end, step: 1,
-                buckets: Array.from({length: 5}, (_, minute) => start + minute * 60000)};
-            await renderAvailability();
-        } : null;
-        openMenu(devices, clockTime(start, result.timeZone), clockTime(end, result.timeZone), zoom);
-        return;
-    }
-
     // Preserve the local timestamp format used by the database.
     const normalize = value => value.length === 16 ? value + ':00' : value;
     const start = [result.start, result.buckets[index]].map(normalize).sort().at(-1);
@@ -333,74 +307,10 @@ function openCell(event) {
     openMenu(devices, start, end, zoom);
 }
 function initialise() {
+    document.querySelector('#availability_form').addEventListener('submit', createAvailability);
     document.addEventListener('swac_' + availabilityOptions.gridId + '_heatmap_cell_clicked', openCell);
     document.addEventListener('swac_' + availabilityOptions.gridId + '_heatmap_row_toggled', toggleDevice);
-    const params = new URLSearchParams(location.search);
-    if (params.get('source') === 'helios') {
-        document.querySelector('#availability_form').remove();
-        const description = document.querySelector('[swac_lang="data_availability_desc"]');
-        description.setAttribute('swac_lang', 'data_availability_helios_desc');
-        const form = document.getElementById('helios_form');
-        const select = form.elements.window;
-        select.value = params.get('window') === 'satellite' ? 'satellite' : 'camera';
-        form.hidden = false;
-        form.addEventListener('submit', showHelios);
-        document.addEventListener('swac_components_complete', showHelios, {once: true});
-        return;
-    }
-    document.querySelector('#availability_form').addEventListener('submit', createAvailability);
-    if (new URLSearchParams(location.search).has('oo_id')) {
-        runWhenPreselected(availabilityOptions.sourceId, createAvailability);
-    } else {
-        document.addEventListener('swac_components_complete', showExampleYear, {once: true});
-    }
-}
-
-async function showHelios(event) {
-    event.preventDefault();
-    const form = document.getElementById('helios_form');
-    const select = form.elements.window;
-    if (select.disabled)
-        return;
-    const button = form.querySelector('button');
-    button.disabled = select.disabled = true;
-    setStatus(getText('data_overview_running', 'Checking the devices ...'), true);
-    try {
-        const url = new URL(location.href);
-        url.searchParams.set('window', select.value);
-        history.replaceState(history.state, '', url);
-        availabilityState.result = await loadHeliosWindow(select.value);
-        availabilityState.order = availabilityState.result.rows;
-        await renderAvailability();
-        setStatus('');
-    } catch (error) {
-        availabilityState.result = null;
-        for (const selector of ['.availability_result', '.availability_timeline']) {
-            const container = document.querySelector(selector);
-            container.firstElementChild?.swac_comp?.delete();
-            container.replaceChildren();
-        }
-        setStatus(getText('data_overview_error', 'The overview could not be created') + ' – ' + error.message);
-    } finally {
-        button.disabled = select.disabled = false;
-    }
-}
-
-async function showExampleYear() {
-    let source = document.getElementById(availabilityOptions.sourceId).swac_comp;
-    if (!source || !source.sets || source.getSelection())
-        return;
-    let devices = [...source.sets.values()];
-    let findDevice = collection => devices.find(device => device.data_collection === collection);
-    let examples = [
-        findDevice('exampledata_pictures'),
-        findDevice('exampledata_anomalies') || findDevice('exampledata_timeseries'),
-        findDevice('exampledata_geotimeseries')
-    ].filter(Boolean);
-    if (examples.length > 0) {
-        await source.setSelection(examples.map(device => device.id));
-        await createAvailability();
-    }
+    runWhenPreselected(availabilityOptions.sourceId, createAvailability);
 }
 
 initialise();
