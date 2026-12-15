@@ -25,19 +25,42 @@
             };
         </script>
         <script src="/SWAC/swac/swac.js" type="module"></script>
-        <script src="../../js/dataavailability/availability.js" type="module"></script>
+        <script src="../../js/dataavailability/availability.js?v=20261215" type="module"></script>
 
         <link rel="stylesheet" href="../../customisations/global.css" />
+        <style>
+            @media (max-width: 959px) {
+                main.availability-page {
+                    margin-inline: 1rem !important;
+                    padding-block: 2rem;
+                }
+            }
+        </style>
     </head>
     <body>
         <nav id="main_navigation" class="swac_navigation_head" swa="Navigation FROM tbl_navigationroute WHERE filter=active,eq,true AND order=id,ASC"></nav>
         <div id="userform" swa="User"></div>
         <div id="translate" swa="Translator FROM ../../data/languages/translations.json"></div>
 
-        <div class="section">
+        <main class="section availability-page">
             <article class="uk-article">
                 <h1 class="uk-heading-bullet" swac_lang="data_availability_headline">Data availability</h1>
+                <nav aria-label="Datenquelle">
+                    <ul class="uk-subnav uk-subnav-divider">
+                        <li><a href="availability.html" swac_lang="data_availability_local">Local devices</a></li>
+                        <li><a href="?source=helios&amp;window=camera">HELIOS · Rosenheim</a></li>
+                    </ul>
+                </nav>
                 <p class="uk-article-meta" swac_lang="data_availability_desc">Shows when the selected devices have values and when all of them have values at the same time. A click on a cell shows it in more detail.</p>
+
+                <form id="helios_form" class="uk-form-stacked" hidden>
+                    <label class="uk-form-label" for="helios_window" swac_lang="data_availability_window">Observation window in Rosenheim</label>
+                    <select class="uk-select uk-width-auto" id="helios_window" name="window">
+                        <option value="camera">15.06.2026 · 12:00–13:00</option>
+                        <option value="satellite">16.05.2025 · 06:00–07:00</option>
+                    </select>
+                    <button class="uk-button uk-button-primary" type="submit" swac_lang="data_availability_execute">Show availability</button>
+                </form>
 
                 <form id="availability_form" class="uk-form-stacked" autocomplete="off">
                     <div id="availability_source" swa="Dataselect FROM tbl_observedobject WHERE filter=data_collection,nis AND order=name,ASC" required></div>
@@ -52,7 +75,7 @@
                 <!-- Timeline of the exact periods with data, Charts with horizontal bars -->
                 <div class="availability_timeline uk-margin"></div>
             </article>
-        </div>
+        </main>
 
         <div id="favs" swa="Favourites"></div>
     </body>

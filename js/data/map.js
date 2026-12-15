@@ -652,7 +652,10 @@ window['labels_datamap_options'] = {
  * - cellSizeDeg: Size of a raster cell in degrees [longitude, latitude], used
  *   instead of cellSize when the grid is in degrees (no gaps between cells)
  * - cellsPerTimestep: Number of cells of one complete raster. Exactly this
- *   number of the newest datasets is loaded, so only the newest point in time is shown.
+ *   number of the newest datasets is loaded, so at start the newest point in time is shown.
+ * - timeline: If true a timeline below the map lets the user choose the point
+ *   in time (slider, date and time, previous and next). Only the data of the
+ *   chosen point in time is loaded.
  * - colorAttr: Attribute used for coloring at start
  * - attributes: Attributes the user can choose for coloring
  * - datadescription: Name of the variable with the description of the values
@@ -663,6 +666,7 @@ window['datamap_rastercollections'] = {
         cellSize: 3000, // about 3 x 3 km
         cellSizeDeg: [0.039964, 0.026815], // exact grid of the satellite data
         cellsPerTimestep: 4489, // 67 x 67 cells
+        timeline: true, // about one raster every 15 minutes
         colorAttr: 'IR_134', // Infrared shows clouds at day and night
         attributes: ['IR_134', 'VIS006', 'VIS008', 'HRV', 'IR_016', 'WV_062', 'WV_073'],
         datadescription: 'datadesc_raster',
@@ -714,6 +718,17 @@ function getDatamapRasterConfig() {
         attributes: raster.attributes,
         startOpened: true
     });
+    // Timeline to go through the points in time, the chosen channel is kept
+    if (raster.timeline) {
+        mapOptions.plugins.set('Timeline', {
+            id: 'timeline',
+            active: true
+        });
+        window['timeline_datamap_options'] = {
+            tsAttr: 'ts',
+            loadTimepoints: true // Load only the raster of the chosen point in time
+        };
+    }
     // Data window when clicking on a cell
     window['datashowmodal_datamap_options'].attributeOrder = ['ts'].concat(raster.attributes);
     window['datamap_datadescription_options'] = {
@@ -736,6 +751,10 @@ function getDatamapRasterConfig() {
         map.parentElement.insertBefore(info, map);
         document.addEventListener('swac_datamap_complete', function () {
             showDatamapRasterTime(map, info);
+        });
+        // The timeline informs about every newly shown point in time
+        document.addEventListener('swac_datamap_timepoint_shown', function (evt) {
+            setDatamapRasterInfo(info, evt.detail.sets, [evt.detail.date]);
         });
     });
 })();
@@ -764,6 +783,18 @@ function showDatamapRasterTime(map, info) {
     }
     if (times.size === 0)
         return;
-    let shown = [...times].map(ts => new Date(ts).toLocaleString()).join(', ');
+    setDatamapRasterInfo(info, count, [...times]);
+}
+
+/**
+ * Writes the number of cells and the point in time above the map.
+ *
+ * @param {HTMLElement} info Element to show the information in
+ * @param {Number} count Number of shown raster cells
+ * @param {Array} times Shown points in time (Date or date string)
+ * @returns {undefined}
+ */
+function setDatamapRasterInfo(info, count, times) {
+    let shown = times.map(ts => new Date(ts).toLocaleString()).join(', ');
     info.textContent = 'Rasterdaten: ' + count + ' Zellen, Zeitpunkt ' + shown;
 }

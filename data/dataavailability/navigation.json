@@ -1,0 +1,38 @@
+{
+  "default": [
+    "series",
+    "aggregate",
+    "data",
+    "gallery"
+  ],
+  "tables": {
+    "exampledata_pictures": [
+      "gallery"
+    ]
+  },
+  "links": {
+    "series": {
+      "label": "Time Series",
+      "url": "../datavisus/charts.html",
+      "source": "data_collection"
+    },
+    "aggregate": {
+      "label": "Aggregate",
+      "url": "../datavisus/charts.html?aggregate=hour",
+      "source": "data_collection"
+    },
+    "data": {
+      "label": "Data view",
+      "url": "../data/list.html",
+      "source": "data_collection"
+    },
+    "gallery": {
+      "label": "Sky images",
+      "url": "../media/gallery.html",
+      "source": "collection_media",
+      "sourceByTable": {
+        "exampledata_pictures": "exampledata_pictures"
+      }
+    }
+  }
+}
