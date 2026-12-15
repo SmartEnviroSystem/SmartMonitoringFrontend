@@ -1,7 +1,7 @@
 // Options for the observed object selector.
 window['oo_change_options'] = {
     selectedParam: 'data_collection',
-    keepCurrentParams: [],
+    keepCurrentParams: ['start', 'end', 'aggregate'],
     paramsFromSet: ['data_collection'],
     fixedParams: {
         clearstate: 'true'
