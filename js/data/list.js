@@ -1,6 +1,7 @@
 // Options for the observed object selector.
 window['oo_change_options'] = {
     selectedParam: 'data_collection',
+    keepCurrentParams: ['start', 'end'],
     paramsFromSet: ['data_collection']
 };
 
