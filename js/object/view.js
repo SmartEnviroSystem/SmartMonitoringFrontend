@@ -56,6 +56,11 @@ document.addEventListener('swac_ready', function () {
     }
 });
 
+let currentJobObject;
+var objectarticle_options = {
+    customAfterAddSet(set) { currentJobObject = set; }
+};
+
 // Reuse the central job list for jobs assigned to the current monitoring object.
 document.addEventListener('swac_components_complete', async () => {
     const container = document.querySelector('[data-object-joblist]');
@@ -63,7 +68,8 @@ document.addEventListener('swac_components_complete', async () => {
     if (!container || !objectId) return;
     try {
         const {createJobList} = await import('../datajobs/joblist.js');
-        await createJobList(container, {objectId});
+        const object = String(currentJobObject?.id) === String(objectId) ? currentJobObject : null;
+        await createJobList(container, {objectId, object});
     } catch (error) {
         container.classList.add('uk-alert-warning');
         container.setAttribute('role', 'alert');
