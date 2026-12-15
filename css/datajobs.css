@@ -1,0 +1,48 @@
+.job-effect .uk-icon {
+    margin: 2px;
+}
+
+.job-effect svg [stroke] {
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+}
+
+/* UIkit draws some details, such as the envelope frame, as filled shapes. */
+.job-effect svg :is(path, rect, circle):not([stroke]) {
+    stroke: currentColor;
+    stroke-width: 0.6;
+}
+
+.job-effect-read {
+    background-color: #1e87f0;
+}
+
+.job-effect-write {
+    background-color: #32d296;
+}
+
+.job-effect-delete {
+    background-color: #f0506e;
+}
+
+.job-effect-mark {
+    background-color: #faa05a;
+}
+
+.job-effect-send {
+    background-color: #783da6;
+}
+
+.job-effect-file {
+    background-color: #f8f8f8;
+    color: #333 !important;
+}
+
+.job-effect-exec {
+    background-color: #222;
+}
+
+.job-effect-other {
+    background-color: #f8f8f8;
+    color: #333 !important;
+}
