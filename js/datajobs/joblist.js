@@ -36,6 +36,7 @@ export async function createJobList(container, {
     let effectsView;
     let pipelines = [];
     let pipelineStates = new Map();
+    let standaloneStates = new Map();
     let topologyError = '';
     let allEdges = [];
     try {
@@ -102,7 +103,9 @@ export async function createJobList(container, {
     const actionColors = document.createElement('style');
     actionColors.textContent = [
         ['play', '#32d296'],
+        ['startPipeline', '#32d296'],
         ['stopJob', '#8b0000'],
+        ['stopPipeline', '#8b0000'],
         ['replay', '#faa05a']
     ].map(([action, color]) =>
         `#${CSS.escape(list.id)} button[id^="${CSS.escape(container.id + '_' + action + '_')}"]:enabled svg { color: ${color}; }`
@@ -165,41 +168,43 @@ export async function createJobList(container, {
         return false;
     }
 
-    // The existing row view can control a pipeline only when ownership is unambiguous.
-    function showStart(record) {
+    function rootPipeline(record) {
         const pipeline = pipelineFor(record);
+        return pipeline?.id != null && isPipelineRoot(record, pipeline) ? pipeline : null;
+    }
+    function showStart(record) {
         return current(record)?.known && !topologyError && enabled(record.active)
-            && current(record).state !== 'running' && memberships(record).length <= 1
-            && (pipeline ? isPipelineRoot(record, pipeline) : !hasEdges(record))
-            && !hasRunningDescendant(record);
+            && (!active(current(record).state) || waitingSingleJob(record))
+            && memberships(record).length <= 1 && (!hasEdges(record) || !!pipelineFor(record));
+    }
+    function showStartPipeline(record) {
+        return !!rootPipeline(record) && showStart(record) && !showStopPipeline(record);
+    }
+    function canStartPipeline(record) {
+        return showStartPipeline(record) && !confirming.has(String(record.id)) && !chainActive(record) && !hasRunningDescendant(record);
     }
     function showReplay(record) {
         const info = current(record);
         return info?.known && !active(info.state) && memberships(record).length === 1
             && !isPipelineRoot(record, pipelineFor(record)) && info.logCurrent && lastOutcome(info.log) === 'failed';
     }
-    function showStop(record) {
-        const pipeline = pipelineFor(record);
+    function showStopPipeline(record) {
+        const pipeline = rootPipeline(record);
         const snapshot = pipeline && pipelineStates.get(String(pipeline.id));
-        return memberships(record).length <= 1 && (pipeline && isPipelineRoot(record, pipeline)
-            ? !!snapshot && (snapshot.state !== 'idle' || !!snapshot.waitingRuns?.length)
-            : ['running', 'waiting'].includes(current(record)?.state));
+        return !!snapshot && (active(snapshot.state) || !!snapshot.currentRun || !!snapshot.waitingRuns?.length);
     }
-    const waitingSingleJob = record => current(record)?.state === 'waiting'
-        && current(record)?.standalone && !memberships(record).length && !hasEdges(record);
+    const showStop = record => active(standaloneStates.get(String(record.id)));
+    const waitingSingleJob = record => standaloneStates.get(String(record.id)) === 'waiting'
+        && current(record)?.state === 'waiting' && !current(record).pipelineLive;
     function canStart(record) { return showStart(record) && (waitingSingleJob(record) || !chainActive(record)); }
     function canReplay(record) { return showReplay(record) && !chainActive(record); }
-    function canStop(record) {
-        // SmartDataJobs treats a missing stoppable flag as true.
-        const stoppable = job => job?.stoppable == null || enabled(job.stoppable);
-        const pipeline = pipelineFor(record);
-        if (pipeline && isPipelineRoot(record, pipeline)) {
-            const ids = pipelineMembers(pipeline, allEdges);
-            const definitions = rows().map(row => row.swac_dataset);
-            return chainActive(record) && [...ids].every(id =>
-                stoppable(definitions.find(job => String(job.id) === id)));
-        }
-        return ['running', 'waiting'].includes(current(record)?.state) && stoppable(record);
+    // SmartDataJobs treats a missing stoppable flag as true.
+    const stoppable = job => job?.stoppable == null || enabled(job.stoppable);
+    const canStop = record => showStop(record) && stoppable(record);
+    function canStopPipeline(record) {
+        if (!showStopPipeline(record)) return false;
+        const ids = pipelineMembers(rootPipeline(record), allEdges);
+        return rows().every(row => !ids.has(String(row.swac_dataset.id)) || stoppable(row.swac_dataset));
     }
     async function start(record) {
         const id = String(record.id);
@@ -220,13 +225,7 @@ export async function createJobList(container, {
             // Polling can change the state while the confirmation is open.
             return execute('startOnce', record, item => waitingSingleJob(item) && canStart(item));
         }
-        const pipeline = pipelineFor(record);
-        return execute(pipeline ? 'startPipeline' : 'start', record, canStart, pipeline?.id);
-    }
-    function stop(record) {
-        const pipeline = pipelineFor(record);
-        return execute(pipeline && isPipelineRoot(record, pipeline) ? 'stopPipeline' : 'stop',
-            record, canStop, pipeline && isPipelineRoot(record, pipeline) ? pipeline.id : undefined);
+        return execute('start', record, canStart);
     }
 
     const historyLoader = createHistoryLoader({
@@ -271,6 +270,13 @@ export async function createJobList(container, {
                         onClick: start
                     },
                     {
+                        id: container.id + '_startPipeline', icon: 'git-branch',
+                        get title() { return text('job_start_pipeline'); },
+                        visible: showStartPipeline,
+                        disabled: record => !canStartPipeline(record),
+                        onClick: record => execute('startPipeline', record, canStartPipeline, rootPipeline(record)?.id)
+                    },
+                    {
                         id: container.id + '_replay', icon: 'refresh',
                         get title() { return text('job_restart_step_once'); },
                         visible: showReplay,
@@ -282,7 +288,14 @@ export async function createJobList(container, {
                         get title() { return text('job_stop'); },
                         visible: showStop,
                         disabled: record => busy.has(String(record.id)) || !canStop(record),
-                        onClick: stop
+                        onClick: record => execute('stop', record, canStop)
+                    },
+                    {
+                        id: container.id + '_stopPipeline', icon: 'minus-circle',
+                        get title() { return text('job_stop_pipeline'); },
+                        visible: showStopPipeline,
+                        disabled: record => busy.has(String(record.id)) || !canStopPipeline(record),
+                        onClick: record => execute('stopPipeline', record, canStopPipeline, rootPipeline(record)?.id)
                     }
                 ]
             }]
@@ -364,6 +377,7 @@ export async function createJobList(container, {
             const body = await request('states');
             const definitions = rows().map(row => row.swac_dataset);
             const next = normalizeJobStates(body, definitions, pipelines, allEdges);
+            standaloneStates = new Map(body.jobs.map(job => [String(job.id), job.state]));
             pipelineStates = new Map(body.pipelines.map(pipeline => [String(pipeline.chainid), pipeline]));
             if (body.logError || body.pipelines.some(pipeline => pipeline.currentRun?.error))
                 logError = text('job_logs_unavailable');
@@ -386,6 +400,7 @@ export async function createJobList(container, {
         } catch (error) {
             states.clear();
             pipelineStates.clear();
+            standaloneStates.clear();
             stateError = text('job_states_unavailable');
             console.error('Joblist: live states could not be loaded.', error);
         }
@@ -413,14 +428,19 @@ export async function createJobList(container, {
         renderHeaders();
         for (const row of rows()) {
             const info = current(row.swac_dataset);
-            const startButton = row.querySelector(`button[id^="${CSS.escape(container.id + '_play_')}"]`);
-            if (startButton) {
-                const waiting = !!waitingSingleJob(row.swac_dataset);
-                if (startButton.hasAttribute('data-job-start-waiting') !== waiting)
-                    startButton.toggleAttribute('data-job-start-waiting', waiting);
-                const title = text(waiting ? 'job_start_waiting_title' : 'job_start');
-                update(startButton, 'title', title);
-                if (startButton.getAttribute('aria-label') !== title) startButton.setAttribute('aria-label', title);
+            const waiting = !!waitingSingleJob(row.swac_dataset);
+            for (const [action, key] of [
+                ['play', waiting ? 'job_start_waiting_title' : 'job_start'],
+                ['startPipeline', 'job_start_pipeline'],
+                ['stopJob', 'job_stop'],
+                ['stopPipeline', 'job_stop_pipeline']
+            ]) {
+                const button = row.querySelector(`button[id^="${CSS.escape(container.id + '_' + action + '_')}"]`);
+                if (!button) continue;
+                if (action === 'play') button.toggleAttribute('data-job-start-waiting', waiting);
+                const title = text(key);
+                update(button, 'title', title);
+                if (button.getAttribute('aria-label') !== title) button.setAttribute('aria-label', title);
             }
             const outcome = lastOutcome(info?.log);
             const actionFailure = actionErrors.get(String(row.swac_dataset.id));
@@ -431,7 +451,7 @@ export async function createJobList(container, {
                 : outcome === 'failed'
                     ? {label: resultLabel(info.log), tone: 'danger'}
                     : {label: 'job_result_unknown', tone: 'neutral'};
-            const status = stoppedByAction.has(String(row.swac_dataset.id))
+            const status = !active(info?.state) && stoppedByAction.has(String(row.swac_dataset.id))
                 ? {label: 'job_status_stopped', tone: 'neutral'}
                 : info?.state === 'running'
                 ? {label: 'job_status_running', tone: 'warning'}
@@ -496,7 +516,12 @@ export async function createJobList(container, {
         actionError = '';
         render();
         try {
-            await request(action, targetId ?? id);
+            const response = await request(action, targetId ?? id);
+            if (action === 'startPipeline' && response.chainrunid) {
+                const notice = document.createElement('span');
+                notice.textContent = text('job_pipeline_run') + ' ' + response.chainrunid;
+                UIkit.notification({message: notice.innerHTML, status: 'primary'});
+            }
             actionErrors.delete(id);
             if (action === 'stop' || action === 'stopPipeline') {
                 const pipeline = pipelineFor(record);

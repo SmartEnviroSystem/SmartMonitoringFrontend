@@ -104,7 +104,10 @@ export default {
     job_history_not_recorded: "Not recorded",
     job_history_yes: "Yes",
     job_history_no: "No",
-    job_start: "Start job",
+    job_start: "Start this job only",
+    job_start_pipeline: "Start entire pipeline",
+    job_stop_pipeline: "Stop entire pipeline",
+    job_pipeline_run: "Pipeline run",
     job_replay: "Restart job",
     job_stop: "Stop job"
 };
