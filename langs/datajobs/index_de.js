@@ -1,7 +1,7 @@
 export default {
     job_status_running: 'Läuft',
     job_status_waiting: 'Wartet',
-    job_status_stopped: 'Nicht in Ausführung',
+    job_status_stopped: 'Gestoppt',
     job_status_ready: 'Bereit',
     job_status_disabled: 'Deaktiviert',
     job_status_unknown: 'Unbekannt',

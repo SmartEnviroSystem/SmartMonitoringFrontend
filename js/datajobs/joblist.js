@@ -102,7 +102,7 @@ export async function createJobList(container, {
     const actionColors = document.createElement('style');
     actionColors.textContent = [
         ['play', '#32d296'],
-        ['stopJob', '#f0506e'],
+        ['stopJob', '#8b0000'],
         ['replay', '#faa05a']
     ].map(([action, color]) =>
         `#${CSS.escape(list.id)} button[id^="${CSS.escape(container.id + '_' + action + '_')}"]:enabled svg { color: ${color}; }`
@@ -115,6 +115,8 @@ export async function createJobList(container, {
     const states = new Map();
     const busy = new Set();
     const confirming = new Set();
+    const actionErrors = new Map();
+    const stoppedByAction = new Set();
     let edges = relations || [];
     if (!allEdges.length) allEdges = edges;
     let view;
@@ -181,21 +183,23 @@ export async function createJobList(container, {
         const snapshot = pipeline && pipelineStates.get(String(pipeline.id));
         return memberships(record).length <= 1 && (pipeline && isPipelineRoot(record, pipeline)
             ? !!snapshot && (snapshot.state !== 'idle' || !!snapshot.waitingRuns?.length)
-            : current(record)?.state === 'running');
+            : ['running', 'waiting'].includes(current(record)?.state));
     }
     const waitingSingleJob = record => current(record)?.state === 'waiting'
         && current(record)?.standalone && !memberships(record).length && !hasEdges(record);
     function canStart(record) { return showStart(record) && (waitingSingleJob(record) || !chainActive(record)); }
     function canReplay(record) { return showReplay(record) && !chainActive(record); }
     function canStop(record) {
+        // SmartDataJobs treats a missing stoppable flag as true.
+        const stoppable = job => job?.stoppable == null || enabled(job.stoppable);
         const pipeline = pipelineFor(record);
         if (pipeline && isPipelineRoot(record, pipeline)) {
             const ids = pipelineMembers(pipeline, allEdges);
             const definitions = rows().map(row => row.swac_dataset);
             return chainActive(record) && [...ids].every(id =>
-                enabled(definitions.find(job => String(job.id) === id)?.stoppable));
+                stoppable(definitions.find(job => String(job.id) === id)));
         }
-        return current(record)?.state === 'running' && enabled(record.stoppable);
+        return ['running', 'waiting'].includes(current(record)?.state) && stoppable(record);
     }
     async function start(record) {
         const id = String(record.id);
@@ -419,12 +423,17 @@ export async function createJobList(container, {
                 if (startButton.getAttribute('aria-label') !== title) startButton.setAttribute('aria-label', title);
             }
             const outcome = lastOutcome(info?.log);
-            const result = outcome === 'ok'
+            const actionFailure = actionErrors.get(String(row.swac_dataset.id));
+            const result = actionFailure
+                ? {label: 'job_result_error', tone: 'danger'}
+                : outcome === 'ok'
                 ? {label: 'job_result_success', tone: 'success'}
                 : outcome === 'failed'
                     ? {label: resultLabel(info.log), tone: 'danger'}
                     : {label: 'job_result_unknown', tone: 'neutral'};
-            const status = info?.state === 'running'
+            const status = stoppedByAction.has(String(row.swac_dataset.id))
+                ? {label: 'job_status_stopped', tone: 'neutral'}
+                : info?.state === 'running'
                 ? {label: 'job_status_running', tone: 'warning'}
                 : info?.state === 'waiting'
                     ? {label: 'job_status_waiting', tone: 'neutral'}
@@ -437,6 +446,11 @@ export async function createJobList(container, {
             badge(row.querySelector('[attrname="job_status"]'), status,
                 active(info?.state) ? '' : resultMessage(info?.log, text));
             badge(row.querySelector('[attrname="job_last_result"]'), result, resultMessage(info?.log, text));
+            if (actionFailure) {
+                update(row.querySelector('[attrname="job_last_result"]'), 'textContent',
+                    text('job_result_error') + ': ' + actionFailure);
+                update(row.querySelector('[attrname="job_last_result"]'), 'title', actionFailure);
+            }
             update(row.querySelector('[attrname="job_last_duration"]'), 'textContent', formatDuration(info?.log?.durationms));
             const isRoot = !parents(row.swac_dataset.id).length;
             const rootTime = Date.parse(info?.log?.ts);
@@ -483,12 +497,28 @@ export async function createJobList(container, {
         render();
         try {
             await request(action, targetId ?? id);
+            actionErrors.delete(id);
+            if (action === 'stop' || action === 'stopPipeline') {
+                const pipeline = pipelineFor(record);
+                const stoppedIds = action === 'stopPipeline' && pipeline
+                    ? pipelineMembers(pipeline, allEdges) : new Set([id]);
+                for (const stoppedId of stoppedIds) {
+                    stoppedByAction.add(String(stoppedId));
+                    actionErrors.delete(String(stoppedId));
+                }
+            } else if (['start', 'startOnce', 'startPipeline'].includes(action)) {
+                const pipeline = pipelineFor(record);
+                const startedIds = action === 'startPipeline' && pipeline
+                    ? pipelineMembers(pipeline, allEdges) : new Set([id]);
+                for (const startedId of startedIds) stoppedByAction.delete(String(startedId));
+            }
             if (refreshPromise) await refreshPromise;
             await refresh();
         } catch (error) {
             const detail = typeof error === 'string' ? error : error?.message
                 || (typeof error?.status === 'number' ? 'HTTP ' + error.status : '');
             actionError = [text('job_action_failed'), detail].filter(Boolean).join(' ');
+            actionErrors.set(id, detail || text('job_action_failed'));
             console.error('Joblist: action failed.', error);
             if (refreshPromise) await refreshPromise;
             await refresh();
