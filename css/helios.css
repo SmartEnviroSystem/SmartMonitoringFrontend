@@ -351,6 +351,22 @@ body.helios-prototype {
   width: auto; min-width: 0;
 }
 
+/* SWAC fügt selbst Elemente in die Komponente ein. Ohne eigene Position belegen sie die
+   freie Bedienzeile und liegen dann unsichtbar oder sichtbar über den Knöpfen. */
+.helios-prototype .helios-mount > [id] { position: relative; }
+/* Leeres Element am Ende, darüber lädt SWAC beim Scrollen nach */
+.helios-prototype .helios-mount > [id] > span:empty { position: absolute; bottom: 0; }
+/* Lade- und Fehlerhinweise gehören auf die Bühne */
+.helios-prototype .helios-mount > .swac_coverMsg,
+.helios-prototype .helios-mount > [id] > .swac_dataerrormsg { grid-area: 1 / 1; place-self: center; z-index: 1; }
+/* Entwicklerhilfe beim Überfahren, solange debugmode in configuration.js an ist.
+   Umriss statt Rahmen, weil ein Rahmen den Inhalt jedes Mal verschiebt. */
+.helios-prototype .helios-mount > [id] > .devhelper_pin {
+  position: absolute; z-index: 1001; top: 0; left: 50%; right: auto; transform: translateX(-50%);
+  padding: 2px 10px 3px; border: 0; border-radius: 0 0 6px 6px; font-size: 11px; line-height: 1.3;
+}
+.helios-prototype [swa].devhelper_ok_border { border: 0; outline: 2px dashed #50fa7b; outline-offset: 2px; }
+
 /* Alles auf der Bühne: gleiche Höhe, gleiche Breite, gleiche Ecken */
 .helios-prototype :is(#helios_map, .swac_collage_mainimg, .swac_collage_keogram_columns) {
   box-sizing: border-box; width: 100%; height: 100%; max-height: none;

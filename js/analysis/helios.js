@@ -164,14 +164,14 @@ window.Linechart_helios_irradiance_options = {
         tooltipFormat: "dd.MM.yyyy HH:mm:ss",
         displayFormats: { second: "HH:mm:ss", minute: "HH:mm", hour: "HH:mm" }
       },
-      ticks: { color: () => cssValue("--muted"), maxRotation: 0, autoSkipPadding: 24, align: "inner" },
+      ticks: { color: () => cssValue("--muted"), maxRotation: 0, autoSkipPadding: 24, align: "inner", includeBounds: false },
       grid: { color: () => cssValue("--edge") },
       // Zeitachse genau so hoch wie die Skala-Zeile, damit das Diagramm mit den Bildern endet
       afterFit: scale => { scale.height = parseFloat(cssValue("--scale-height")); }
     },
     y_irradiance: {
       title: { display: false },
-      ticks: { color: () => cssValue("--muted") },
+      ticks: { color: () => cssValue("--muted"), includeBounds: false },
       grid: { color: () => cssValue("--edge") },
       afterFit: scale => { scale.width += 8; }
     }
@@ -215,6 +215,10 @@ function getIrradianceChart() {
 // Füllt die Bühne mit dem Diagramm und übernimmt die Farben des aktuellen Designs
 function styleChart(chart) {
   chart.options.maintainAspectRatio = false;
+  chart.options.plugins.tooltip = {
+    displayColors: false,
+    callbacks: { label: item => "Einstrahlung: " + item.formattedValue }
+  };
   for (const dataset of chart.data.datasets) {
     dataset.borderColor = cssValue("--chart-line");
     dataset.backgroundColor = cssValue("--chart-fill");
