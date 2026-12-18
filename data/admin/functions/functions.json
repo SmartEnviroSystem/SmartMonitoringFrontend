@@ -2604,7 +2604,10 @@
                 {
                     "type": "rest",
                     "method": "put",
-                    "body": "{\"id\": 2000, \"active\": true}",
+                    "body": [
+                        {"id": 2000, "active": true},
+                        {"id": 105, "active": true}
+                    ],
                     "url": "records/tbl_navigationroute?storage=smartmonitoring"
                 }
             ],
@@ -2612,7 +2615,10 @@
                 {
                     "type": "rest",
                     "method": "put",
-                    "body": "{\"id\": 2000, \"active\": false}",
+                    "body": [
+                        {"id": 2000, "active": false},
+                        {"id": 105, "active": false}
+                    ],
                     "url": "records/tbl_navigationroute?storage=smartmonitoring"
                 }
             ]

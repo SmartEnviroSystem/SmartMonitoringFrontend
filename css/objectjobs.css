@@ -1,0 +1,111 @@
+.object-jobs summary {
+    cursor: pointer;
+}
+
+.object-jobs > summary {
+    display: flex;
+    align-items: center;
+    list-style: none;
+}
+
+.object-jobs > summary::-webkit-details-marker {
+    display: none;
+}
+
+.object-jobs > summary > a {
+    margin-left: auto;
+    padding-left: 1rem;
+    text-align: right;
+}
+
+.object-jobs > summary > .uk-text-bold {
+    overflow-wrap: anywhere;
+}
+
+.object-jobs > summary > .object-chevron {
+    flex: none;
+    margin-right: .5rem;
+    transition: transform .2s ease;
+}
+
+.object-jobs[open] > summary > .object-chevron {
+    transform: rotate(90deg);
+}
+
+.object-jobs > summary > .object-jobs-failed {
+    background-color: #f0506e;
+}
+
+.object-jobs > summary:hover {
+    background: #f8f8f8;
+}
+
+.job-cards > table,
+.job-cards > table > tbody {
+    display: block;
+    margin: 0;
+}
+
+.job-cards > table > tbody > tr.swac_repeatedForSet {
+    display: grid;
+    grid-template-columns: minmax(17rem, 30%) minmax(0, 1fr);
+    gap: .55rem 1.5rem;
+    padding: 1.25rem 0;
+    margin-top: .75rem;
+    border-top: 1px solid #e5e5e5;
+}
+
+.job-cards > table > tbody > tr > td {
+    min-width: 0;
+    grid-column: 1;
+    padding: 0;
+    overflow-wrap: anywhere;
+    white-space: normal !important;
+}
+
+.job-cards > table > tbody > tr > .job-database {
+    grid-column: 2;
+    grid-row: 1 / span 7;
+    border-left: 1px solid #e5e5e5;
+    padding-left: 1.5rem;
+}
+
+.job-cards .swac_tableactions_cell {
+    grid-row: 7;
+}
+
+.job-cards .job-database details + details {
+    margin-top: 1rem;
+}
+
+.job-database table {
+    margin: .5rem 0 0;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.job-database td {
+    max-width: 22rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+@media (max-width: 959px) {
+    .job-cards > table > tbody > tr.swac_repeatedForSet {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .job-cards > table > tbody > tr > .job-database {
+        grid-area: 8 / 1;
+        border-left: 0;
+        padding: .75rem 0 0;
+    }
+}
+
+.job-cards > table > tbody > tr.job-collapsed > td:not(:first-child) {
+    display: none;
+}
+
+.job-cards .job-collapsed .uk-icon-button[aria-expanded="false"] {
+    transform: rotate(-90deg);
+}

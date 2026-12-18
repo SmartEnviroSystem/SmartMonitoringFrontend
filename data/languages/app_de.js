@@ -1,5 +1,6 @@
 var app_de = {
     menu_object: 'Objekte',
+    menu_object_jobs: 'Objekte und Jobs',
     menu_object_list: 'Liste',
     menu_object_dashboard: 'Dashboard',
     menu_object_create: 'Neues Objekt',

@@ -19,11 +19,12 @@ export async function createJobList(container, {
     smartdataurl = settings().smartdataurl,
     storage = fromWheres.storage || settings().storage,
     collection = 'datajobs',
+    cards,
     refreshInterval = 5000
 } = {}) {
     if (!container || !container.id)
         throw new Error('Joblist requires a container with a unique id.');
-    if (!await ensureJobViewAvailable(container, {smartdataurl})) return null;
+    if (!await (cards?.availability ?? ensureJobViewAvailable(container, {smartdataurl}))) return null;
 
     if (storage !== settings().storage && fromName === collection) {
         fromName = smartdataurl.replace(/\/$/, '') + '/smartdata/records/' + encodeURIComponent(collection)
@@ -42,6 +43,10 @@ export async function createJobList(container, {
     try {
         const source = await window.swac.Model.load({fromName: collection + '_pipelines', fromWheres: {storage}});
         pipelines = source.getSets().filter(Boolean);
+        if (cards) {
+            relations = await loadRelations(null, {collection, storage});
+            allEdges = relations;
+        }
     } catch (error) {
         topologyError = 'job_pipeline_setup_unavailable';
         console.error('Joblist: pipeline definitions could not be loaded.', error);
@@ -239,7 +244,7 @@ export async function createJobList(container, {
         ...historyLoader
     });
     window[list.id + '_options'] = {
-        rowHover: true,
+        rowHover: !cards,
         showWhenNoData: true,
         customAfterAddSet: () => queueMicrotask(() => { if (view) { render(); effectsView?.render(); } }),
         plugins: new Map([
@@ -302,6 +307,15 @@ export async function createJobList(container, {
         ])
     };
 
+    if (cards) {
+        // Keep Present and TableActions, but let the object group its own rows.
+        const plugins = window[list.id + '_options'].plugins;
+        for (const name of ['TableHierarchy', 'TableFilter', 'TableSort']) plugins.delete(name);
+        list.classList.add('job-cards');
+        list.querySelector('thead').hidden = true;
+        // The card supplies its own link text and storage-aware URL.
+        list.querySelector('a').replaceChildren();
+    }
     const handler = new ViewHandler();
     await handler.load(list);
     view = list.swac_comp;
@@ -314,11 +328,15 @@ export async function createJobList(container, {
             .replace('%source%', collection + '_join_oo');
         container.prepend(notice);
     }
-    effectsView = mountList(container, {
-        apiBase, smartdataurl, storage, collection, headers: view.options.fromHeaders,
-        storages: objectId == null ? [storage] : [...new Set([storage, ...settings().storages])]
-    }, rows, object, manual, renderHeaders);
-    view.refreshJobEffects = effectsView.refresh;
+    if (cards) {
+        for (const row of rows()) cards.mount(row, row.swac_dataset);
+    } else {
+        effectsView = mountList(container, {
+            apiBase, smartdataurl, storage, collection, headers: view.options.fromHeaders,
+            storages: objectId == null ? [storage] : [...new Set([storage, ...settings().storages])]
+        }, rows, object, manual, renderHeaders);
+        view.refreshJobEffects = effectsView.refresh;
+    }
     render();
     await refresh();
     // Poll only while this instance is attached; no global lifecycle changes.
@@ -374,7 +392,7 @@ export async function createJobList(container, {
         stateError = '';
         logError = '';
         try {
-            const body = await request('states');
+            const body = await (cards ? cards.states(() => request('states')) : request('states'));
             const definitions = rows().map(row => row.swac_dataset);
             const next = normalizeJobStates(body, definitions, pipelines, allEdges);
             standaloneStates = new Map(body.jobs.map(job => [String(job.id), job.state]));
@@ -384,11 +402,14 @@ export async function createJobList(container, {
             const needed = new Set(definitions.map(record => String(record.id)));
             await Promise.all([...needed].map(async id => {
                 const info = next.get(id);
-                if (!info || info.log || info.pipelineLive) return;
+                if (!info || info.pipelineLive) return;
+                if (info.log && (!cards || !info.contexts.length)) return;
                 try {
-                    const log = await latestLog(id, {});
-                    // A standalone snapshot must not inherit another pipeline's last result.
-                    if (info.standalone && log?.chainid != null) return;
+                    const load = () => latestLog(id, {});
+                    const log = cards ? await cards.latest(id, load) : await load();
+                    if (info.log && (!log || Date.parse(info.log.ts) >= Date.parse(log.ts))) return;
+                    // Preserve the standalone log scope of the regular list.
+                    if (!cards && info.standalone && log?.chainid != null) return;
                     Object.assign(info, {log, logCurrent: !!log});
                 } catch (error) {
                     logError = text('job_logs_unavailable');
@@ -407,7 +428,8 @@ export async function createJobList(container, {
         render();
     }
     function rows() {
-        return [...list.querySelectorAll('tr.swac_repeatedForSet')].filter(row => row.swac_dataset);
+        return [...list.querySelectorAll('tr.swac_repeatedForSet')].filter(row => row.swac_dataset
+            && (!cards || row.closest('table') === list.querySelector('table')));
     }
     function renderHeaders() {
         for (const th of list.querySelectorAll('th[data-job-column]')) {
@@ -428,6 +450,7 @@ export async function createJobList(container, {
         renderHeaders();
         for (const row of rows()) {
             const info = current(row.swac_dataset);
+            if (cards) cards.update(row, info);
             const waiting = !!waitingSingleJob(row.swac_dataset);
             for (const [action, key] of [
                 ['play', waiting ? 'job_start_waiting_title' : 'job_start'],
@@ -487,7 +510,7 @@ export async function createJobList(container, {
             update(row.querySelector('[data-job-running]'), 'hidden',
                 info?.state !== 'running' && !(isRoot && hasRunningDescendant(row.swac_dataset)));
         }
-        view.getPlugin('TableHierarchy').swac_comp.render();
+        if (!cards) view.getPlugin('TableHierarchy').swac_comp.render();
         view.getPlugin('TableActions').swac_comp.refresh();
         update(message, 'textContent', [topologyError && text(topologyError),
             rows().some(row => memberships(row.swac_dataset).length > 1) && text('job_pipeline_context_required'),
@@ -579,7 +602,7 @@ function resultState(log) {
     return typeof result?.state === 'string' ? result.state.toLowerCase() : null;
 }
 
-function lastOutcome(log) {
+export function lastOutcome(log) {
     if (!log) return '—';
     const yes = value => value === true || value === 'true' || value === 1;
     const no = value => value === false || value === 'false' || value === 0;
