@@ -1,0 +1,15 @@
+export default {
+    data_api_title: 'Data > API',
+    data_api_desc: 'Access to the data via API is active. You can use the API to access the data with third-party programs.',
+    data_api_json_single: 'Single datasets as JSON',
+    data_api_json_single_desc: 'Use the following code to retrieve single datasets. Replace the placeholder [id] with the dataset ID.',
+    data_api_json_multi: 'Multiple datasets as JSON',
+    data_api_json_multi_desc: 'Use the following code to retrieve all datasets. There is an automatically calculated maximum number of retrievable datasets. For efficient access, retrieve data in parts, e.g., by time spans.',
+    data_api_csv_single: 'Single datasets as CSV',
+    data_api_csv_single_desc: 'You can retrieve the data in CSV format by using the request with the header "Content-Type" set to "text/csv". Replace the placeholder [id] with the dataset ID.',
+    data_api_csv_multi: 'Multiple datasets as CSV',
+    data_api_csv_multi_desc: 'You can retrieve the data in CSV format by using the request with the header "Content-Type" set to "text/csv". There is an automatically calculated maximum number of retrievable datasets. For efficient access, retrieve data in parts, e.g., by time spans.',
+    data_api_js_example: 'Example with JavaScript',
+    data_api_smartdata_title: 'SmartData for more possibilities',
+    data_api_smartdata_desc: 'For more details, including possible limitations for queries, please refer to the SmartData documentation.',
+}

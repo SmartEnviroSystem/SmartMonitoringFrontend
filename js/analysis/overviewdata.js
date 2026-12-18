@@ -23,24 +23,65 @@ export function getText(key, fallback) {
  *
  * @param {Object} selection Selection of Dataselect
  * @param {Boolean} needsValues If false a time attribute is enough (availability only needs the timestamps)
- * @returns {Object} {series, skipped}, skipped are names of devices without checkable columns
+ * @returns {Object} {series, notChecked}, notChecked are the devices that can not be
+ *  checked, each with id, name and message (shown in their row)
  */
 export async function buildSeries(selection, needsValues = true) {
     let series = [];
-    let skipped = [];
+    let notChecked = [];
     for (let set of selection.sets) {
-        let definitions = await Model.getValueDefinitions({fromName: set.collection}) || [];
+        let definitions;
+        try {
+            definitions = await Model.getValueDefinitions({fromName: set.collection}) || [];
+        } catch (error) {
+            // The device names a table SmartData does not have, the other devices are still checked
+            notChecked.push({id: set.id, name: set.name, message: getText('data_overview_notable', 'Data table not found')});
+            continue;
+        }
         let timeDef = definitions.find(def => def.name === 'ts') || definitions.find(def => String(def.type).startsWith('timestamp'));
         let attributes = definitions.filter(def => overviewDefaults.numericTypes.includes(def.type)
                     && !overviewDefaults.excludedAttributes.includes(def.name)).map(def => def.name);
         if (!timeDef || (needsValues && attributes.length === 0)) {
-            skipped.push(set.name);
+            notChecked.push({id: set.id, name: set.name, message: getText('data_overview_skipped', 'No checkable values')});
             continue;
         }
         series.push({id: set.id, name: set.name, collection: set.collection, filter: set.filter,
             dateattribute: timeDef.name, attributes: attributes});
     }
-    return {series, skipped};
+    return {series, notChecked};
+}
+
+/**
+ * Texts for the Heatmap option rowMessages: devices that could not be checked and
+ * rows SmartDataLyser reports an error for.
+ *
+ * @param {Object[]} notChecked Result of buildSeries()
+ * @param {Object[]} rows Rows of the answer of SmartDataLyser
+ * @returns {Object} Text by device id
+ */
+export function rowMessages(notChecked, rows) {
+    let messages = {};
+    for (let device of notChecked)
+        messages[device.id] = device.message;
+    for (let row of rows) {
+        if (row.error)
+            messages[row.id] = row.error;
+    }
+    return messages;
+}
+
+/**
+ * @returns {String} Status text when no device can be checked
+ */
+export function notCheckedText(notChecked) {
+    return notChecked.map(device => device.name + ': ' + device.message).join(' · ');
+}
+
+/**
+ * @returns {String} Text of an error. SWAC also rejects with plain texts, they have no message.
+ */
+export function errorText(error) {
+    return (error && error.message) || String(error);
 }
 
 /**
