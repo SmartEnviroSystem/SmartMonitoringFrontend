@@ -11,6 +11,7 @@
         <script src="/SWAC/swac/libs/uikit/js/uikit-icons.min.js"></script>
         <script src="/SWAC/swac/swac.js" type="module"></script>
         <script src="../../js/analysis/samplingrate.js"></script>
+        <script src="../../js/general/oo_change.js"></script>
         <link rel="stylesheet" href="../../customisations/global.css">
     </head>
     <body>
@@ -26,7 +27,7 @@
 	    <p swac_lang="samplingrate_information_1"></p>
             <div id="oo_change" swa="Select FROM tbl_observedobject WHERE filter=data_collection,nis"></div>
             <p id="samplingrate_status" role="status"></p>
-            <div id="samplingrate_chart" swa="Charts WHERE filter=ts,ge,{{start}} AND filter=ts,le,{{end}} AND filter=oo_id,neoeq,{{oo_id}} AND order=ts,ASC"></div>
+            <div id="samplingrate_chart" swa="Charts WHERE order=ts,ASC"></div>
         </article>
         <div id="favs" swa="Favourites"></div>
     </body>
