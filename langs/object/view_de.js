@@ -2,15 +2,8 @@ import joblist from '../datajobs/index_de.js';
 
 export default {
     ...joblist,
-    job_effect_manual: "Manuell",
-    job_effect_access: "Zugriff",
     job_effect_usage_loading: "Verwendung durch Jobs wird geladen …",
-    job_effect_usage: "Verwendung durch Jobs",
-    job_effect_search: "Nach Job, Aktion, Collection oder Zugriff filtern",
     job_effect_no_usage: "Keine Verwendungen ermittelt.",
-    job_effect_job: "Job",
-    job_effect_action: "Aktion",
-    job_effect_assigned: "Bereits zugeordnete Jobs sind oben gekennzeichnet.",
 
     object_view_title: 'Objekt > Ansicht',
     object_view_overview: '&Uuml;bersicht',

@@ -56,25 +56,17 @@ document.addEventListener('swac_ready', function () {
     }
 });
 
-let currentJobObject;
-var objectarticle_options = {
-    customAfterAddSet(set) { currentJobObject = set; }
-};
-
-// Reuse the central job list for jobs assigned to the current monitoring object.
 document.addEventListener('swac_components_complete', async () => {
-    const container = document.querySelector('[data-object-joblist]');
     const objectId = window.swac.getParameterFromURL('oo_id', window.location);
+    const container = document.querySelector('[data-object-joblist]');
     if (!container || !objectId) return;
     try {
-        const {createJobList} = await import('../datajobs/joblist.js');
-        const object = String(currentJobObject?.id) === String(objectId) ? currentJobObject : null;
-        await createJobList(container, {objectId, object});
+        const {createObjectJobLists} = await import('../datajobs/joblist.js');
+        await createObjectJobLists(container, objectId);
     } catch (error) {
         container.classList.add('uk-alert-warning');
         container.setAttribute('role', 'alert');
-        container.textContent = window.swac.lang.getTranslationForId('core.sourceerror')
-            .replace('%source%', 'datajobs_join_oo');
+        container.textContent = window.swac.lang.getTranslationForId('job_effect_failed');
         console.error('Could not load jobs for the monitoring object.', error);
     }
 }, {once: true});

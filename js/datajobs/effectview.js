@@ -1,4 +1,4 @@
-import {instance, invalidateEffects, sessionKey, loadEffects, objectTargets, readJSON, settings, uniqueObject, usages} from './effects.js';
+import {instance, invalidateEffects, sessionKey, loadEffects, loadObjectTargets, readJSON, settings} from './effects.js';
 
 const icons = new Map([
     ['read', 'eye'],
@@ -36,7 +36,7 @@ function resource(effect) {
     return [effect.smartdataurl, effect.storage, effect.collection].map(part => part || '?').join(' / ');
 }
 
-function badge(effect, compact = false) {
+export function badge(effect, compact = false) {
     const type = effectType(effect);
     const icon = icons.get(type) || 'link';
     const node = element('span', '', 'uk-badge uk-margin-small-right job-effect job-effect-' + type);
@@ -75,7 +75,7 @@ function jobUrl(id, storage) {
 // Scope results and listeners to this mounted view. Discard late responses after changes.
 const observers = new WeakMap();
 
-function observe(container, load, paint, onLanguageChange) {
+export function observe(container, load, paint, onLanguageChange) {
     observers.get(container)?.();
     const controller = new AbortController();
     const context = () => JSON.stringify([sessionKey(), settings()]);
@@ -129,12 +129,9 @@ export async function resolveObjects(job, context) {
     const links = new Map();
     if (!targets.size) return links;
     const base = instance(context.smartdataurl) + '/smartdata/';
-    const url = new URL('records/tbl_observedobject', base);
-    url.search = new URLSearchParams({storage: context.storage, includes: 'id,data_collection,meta_collection'});
-    const body = await readJSON(url, context.headers);
-    if (!Array.isArray(body.records)) throw new Error('Invalid object list');
+    const owners = await loadObjectTargets(context);
     await Promise.allSettled([...targets].map(async ([key, target]) => {
-        const object = uniqueObject(body.records, target, context);
+        const object = owners.get(key);
         if (!object || !/^[\w-]+$/.test(target.collection)) return;
         const defs = new URL('collection/' + encodeURIComponent(target.collection), base);
         defs.searchParams.set('storage', context.storage);
@@ -190,16 +187,7 @@ export function mountDetails(container, context, id) {
     });
 }
 
-export function mountList(container, context, rows, object, manual, onLanguageChange) {
-    const targets = objectTargets(object, settings());
-    const panel = element('section', '', 'uk-margin uk-overflow-auto');
-    if (targets.length) {
-        panel.textContent = text('usage_loading');
-        panel.setAttribute('swac_lang', 'job_effect_usage_loading');
-        container.append(panel);
-    }
-    const search = element('input', '', 'uk-input uk-form-small uk-margin-small-top');
-    search.type = 'search';
+export function mountList(container, context, rows, onLanguageChange) {
     let painted = new WeakSet();
     let result;
     function paintRow(row) {
@@ -207,13 +195,10 @@ export function mountList(container, context, rows, object, manual, onLanguageCh
         if (!cell || painted.has(cell)) return;
         painted.add(cell);
         const id = String(row.swac_dataset.id);
-        const job = result?.primary?.jobs.get(id);
+        const job = result?.jobs.get(id);
         const link = row.querySelector('a[href*="job_detals"]');
         if (link) link.href = jobUrl(id, context.storage);
         cell.replaceChildren();
-        if (manual.has(id)) cell.append(status('manual'));
-        const matches = result?.jobs.get(job);
-        if (matches) cell.append(status('automatic'));
         if (result === undefined) {
             const spinner = element('span');
             spinner.setAttribute('uk-spinner', 'ratio: 0.5');
@@ -227,58 +212,26 @@ export function mountList(container, context, rows, object, manual, onLanguageCh
             warning.title = text(!job ? 'failed' : job.error ? 'broken' : 'incomplete');
             cell.append(warning);
         } else if (!job.effects.length) cell.append('-');
-        for (const effect of job?.effects || []) {
-            if (matches?.has(effect)) cell.append(badge(effect), effect.collection + ' ');
-            else cell.append(badge(effect, true));
-        }
-        if (matches) cell.append(element('div', job.action, 'uk-text-small uk-text-muted'));
+        for (const effect of job?.effects || []) cell.append(badge(effect, true));
     }
     function render() {
-        const displayed = new Set();
-        for (const row of rows()) {
-            displayed.add(String(row.swac_dataset.id));
-            paintRow(row);
-        }
-        if (!targets.length || result === undefined) return;
-        const focused = document.activeElement === search;
-        search.placeholder = text('search');
-        search.setAttribute('aria-label', search.placeholder);
-        panel.removeAttribute('swac_lang');
-        panel.replaceChildren(element('h4', text('usage')));
-        if (!result || result.unavailable || result.partial)
-            panel.append(element('p', text(!result || result.unavailable ? 'failed' : 'incomplete'), 'uk-alert-warning'));
-        if (!result?.jobs.size) {
-            if (result && !result.partial) panel.append(text('no_usage'));
-            return;
-        }
-        const table = effectTable('job', 'action', 'access');
-        const body = table.createTBody();
-        for (const [job, effects] of result.jobs) {
-            if (job.storage === context.storage && displayed.has(job.id)) continue;
-            const row = body.insertRow();
-            const link = element('a', job.name);
-            link.href = jobUrl(job.id, job.storage);
-            row.insertCell().append(link, element('div', job.storage, 'uk-text-small uk-text-muted'));
-            row.insertCell().textContent = job.action;
-            const cell = row.insertCell();
-            for (const effect of effects) cell.append(badge(effect), ' ' + effect.collection + ' ');
-        }
-        if (body.rows.length < result.jobs.size) panel.append(element('p', text('assigned'), 'uk-text-small uk-text-muted'));
-        if (!body.rows.length) return;
-        search.oninput = () => {
-            for (const row of body.rows)
-                row.hidden = !row.textContent.toLowerCase().includes(search.value.toLowerCase());
-        };
-        search.oninput();
-        panel.append(status('automatic'), search, table);
-        if (focused) search.focus({preventScroll: true});
+        for (const row of rows()) paintRow(row);
     }
     render();
-    const refresh = observe(container, () => usages(context, targets), value => {
+    const refresh = observe(container, () => loadEffects(context), value => {
         result = value;
         painted = new WeakSet();
         render();
         container.querySelector('table')?.swac_tableHierarchy?.filter();
     }, onLanguageChange);
     return {render, refresh};
+}
+
+export function paintObjectEffects(row, link, storage) {
+    const cell = row.querySelector('[attrname="job_effects"]');
+    const anchor = row.querySelector('a[href*="job_detals"]');
+    if (anchor) anchor.href = jobUrl(link.job.id, storage);
+    cell.replaceChildren(status('automatic'));
+    for (const effect of link.effects) cell.append(badge(effect), effect.collection + ' ');
+    cell.append(element('div', link.job.action, 'uk-text-small uk-text-muted'));
 }

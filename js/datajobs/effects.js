@@ -29,11 +29,32 @@ export function objectTargets(object, context) {
         .filter(name).map(collection => ({...context, collection}));
 }
 
-export function uniqueObject(objects, target, context) {
-    const key = targetKey(target);
-    const matches = objects.filter(object => key && objectTargets(object, context)
-        .some(item => targetKey(item) === key));
-    return matches.length === 1 && /^\d+$/.test(matches[0].id) ? matches[0] : null;
+// A collection identifies an object only if exactly one object owns it.
+// Index all objects even when rendering just one, so ambiguity stays visible.
+export function indexObjectTargets(objects, context, objectId) {
+    const owners = new Map();
+    const selected = new Set();
+    for (const object of objects) {
+        if (!/^\d+$/.test(object?.id)) continue;
+        for (const target of objectTargets(object, context)) {
+            const key = targetKey(target);
+            if (!key) continue;
+            if (String(object.id) === String(objectId)) selected.add(key);
+            owners.set(key, owners.has(key) ? null : object);
+        }
+    }
+    if (objectId != null) {
+        for (const key of owners.keys()) if (!selected.has(key)) owners.delete(key);
+    }
+    return owners;
+}
+
+export async function loadObjectTargets(context, objectId) {
+    const url = new URL('records/tbl_observedobject', instance(context.smartdataurl) + '/smartdata/');
+    url.search = new URLSearchParams({storage: context.storage, includes: 'id,name,data_collection,meta_collection'});
+    const body = await readJSON(url, context.headers);
+    if (!Array.isArray(body.records)) throw new Error('Invalid object list');
+    return indexObjectTargets(body.records, context, objectId);
 }
 
 // These names only classify non-collection effects for display. They never supply targets.
@@ -134,24 +155,38 @@ export function loadEffects({apiBase, smartdataurl, storage, collection, headers
     return pending.get(key);
 }
 
-export async function usages(context, targets) {
+// Group direct effects by object, definition storage and job id. A pipeline
+// relationship alone says nothing about the collection used by another step.
+export async function loadObjectJobs(context, objectId) {
+    const owners = await loadObjectTargets(context, objectId);
     const results = await Promise.allSettled(context.storages.map(storage =>
         loadEffects({...context, storage})));
-    const jobs = new Map();
-    let partial = targets.some(target => !targetKey(target));
+    const linked = new Map();
+    let partial = false;
+    let ambiguous = false;
     for (const result of results) {
         if (result.status === 'rejected') {
             partial = true;
             continue;
         }
         partial ||= result.value.partial;
-        for (const target of targets) {
-            for (const {job, effect} of result.value.incoming(target)) {
-                if (!jobs.has(job)) jobs.set(job, new Set());
-                jobs.get(job).add(effect);
+        for (const job of result.value.jobs.values()) {
+            for (const effect of job.effects) {
+                const object = owners.get(effect.key);
+                if (object === null) {
+                    ambiguous = true;
+                    continue;
+                }
+                if (!object) continue;
+                if (!linked.has(object.id)) linked.set(object.id, {object, jobs: new Map()});
+                const {jobs} = linked.get(object.id);
+                if (!jobs.has(job.storage)) jobs.set(job.storage, new Map());
+                const entries = jobs.get(job.storage);
+                if (!entries.has(job.id)) entries.set(job.id, {job, effects: []});
+                entries.get(job.id).effects.push(effect);
             }
         }
     }
-    return {jobs, partial, unavailable: results.every(r => r.status === 'rejected'),
-        primary: results[0]?.value};
+    const groups = [...linked.values()].sort((a, b) => String(a.object.name).localeCompare(String(b.object.name)));
+    return {groups, ambiguous, partial, unavailable: results.every(result => result.status === 'rejected')};
 }

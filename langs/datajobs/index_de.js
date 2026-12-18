@@ -31,6 +31,7 @@ export default {
     job_effect_network: "Netzwerkressource",
     job_effect_command: "Befehl",
     job_effect_document: "Datei",
+    job_effect_shared: "Mehrere Objekte verwenden dieselbe Tabelle. Nicht eindeutige Zugriffe werden keinem Objekt zugeordnet.",
     job_effect_failed: "Auswirkungen konnten nicht geladen werden.",
     job_effect_incomplete: "Die Auswirkungen konnten nur teilweise ermittelt werden.",
     job_effect_broken: "Die verwendeten Objekte konnten aufgrund einer fehlerhaften Jobkonfiguration nicht vollständig ermittelt werden.",

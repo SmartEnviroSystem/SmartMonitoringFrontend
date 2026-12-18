@@ -1,9 +1,61 @@
-import {settings} from './effects.js';
-import {mountList} from './effectview.js';
+import {settings, loadObjectJobs} from './effects.js';
+import {mountList, observe, paintObjectEffects, text as effectText} from './effectview.js';
 import ViewHandler from '/SWAC/swac/ViewHandler.js';
 import {ensureJobViewAvailable} from './jobavailability.js';
 import {enabled, pipelineMembers, pipelinesForJob, normalizeJobStates} from './jobruntime.js';
 import {createJobHistory, createHistoryLoader, formatDuration, errorDescription} from './jobhistory.js';
+
+// Keep the full table and its filters in the object tab. Only rebuild the
+// tables when the set of linked jobs changes, not on every status update.
+export async function createObjectJobLists(container, objectId) {
+    if (!/^\d+$/.test(String(objectId))) throw new Error('Invalid monitoring object id.');
+    const context = settings();
+    const availability = ensureJobViewAvailable(container, context);
+    if (!await availability) return;
+    const notice = document.createElement('p');
+    notice.textContent = effectText('usage_loading');
+    container.replaceChildren(notice);
+    let tables = [];
+    let signature;
+    let sequence = 0;
+    observe(container, () => loadObjectJobs(context, objectId), result => {
+        const jobs = result?.groups[0]?.jobs || new Map();
+        const message = !result || result.unavailable ? 'failed' : result.ambiguous ? 'shared'
+            : result.partial ? 'incomplete' : !jobs.size ? 'no_usage' : null;
+        notice.hidden = !message;
+        notice.className = message === 'no_usage' ? 'uk-text-muted' : 'uk-alert-warning';
+        notice.textContent = message ? effectText(message) : '';
+        const next = JSON.stringify([...jobs].map(([storage, links]) => [storage, [...links.keys()].sort()]));
+        if (signature === next) {
+            for (const table of tables) {
+                table.links = jobs.get(table.storage);
+                table.view?.refreshJobEffects();
+            }
+            return;
+        }
+        signature = next;
+        for (const table of tables) {
+            table.view?.delete();
+            table.host.remove();
+        }
+        tables = [];
+        for (const [storage, links] of jobs) {
+            const host = document.createElement('div');
+            host.id = container.id + '_jobs_' + (++sequence);
+            container.append(host);
+            const table = {host, storage, links, availability};
+            tables.push(table);
+            createJobList(host, {storage, linkedTable: table, fromWheres: {filter: 'id,in,' + [...links.keys()].join(',')}})
+                .then(view => {
+                    if (host.isConnected) table.view = view;
+                    else view?.delete();
+                }).catch(() => {
+                    host.textContent = effectText('failed');
+                    signature = undefined;
+                });
+        }
+    });
+}
 
 /** Mount into an empty, uniquely named container after swac_components_complete.
  * The source supplies job definitions; SmartDataJobs supplies their live state.
@@ -11,8 +63,7 @@ import {createJobHistory, createHistoryLoader, formatDuration, errorDescription}
 export async function createJobList(container, {
     fromName = 'datajobs',
     fromWheres = {},
-    objectId,
-    object,
+    linkedTable,
     relations,
     loadRelations = loadJobRelations,
     apiBase = settings().apiBase,
@@ -24,7 +75,7 @@ export async function createJobList(container, {
 } = {}) {
     if (!container || !container.id)
         throw new Error('Joblist requires a container with a unique id.');
-    if (!await (cards?.availability ?? ensureJobViewAvailable(container, {smartdataurl}))) return null;
+    if (!await (cards?.availability ?? linkedTable?.availability ?? ensureJobViewAvailable(container, {smartdataurl}))) return null;
 
     if (storage !== settings().storage && fromName === collection) {
         fromName = smartdataurl.replace(/\/$/, '') + '/smartdata/records/' + encodeURIComponent(collection)
@@ -32,8 +83,6 @@ export async function createJobList(container, {
         fromWheres = {...fromWheres};
         delete fromWheres.storage;
     }
-    const manual = new Set();
-    let assignmentError = false;
     let effectsView;
     let pipelines = [];
     let pipelineStates = new Map();
@@ -43,53 +92,15 @@ export async function createJobList(container, {
     try {
         const source = await window.swac.Model.load({fromName: collection + '_pipelines', fromWheres: {storage}});
         pipelines = source.getSets().filter(Boolean);
-        if (cards) {
-            relations = await loadRelations(null, {collection, storage});
-            allEdges = relations;
+        if (cards || linkedTable) {
+            allEdges = await loadRelations(null, {collection, storage});
+            const ids = linkedTable?.links;
+            relations = ids ? allEdges.filter(edge => ids.has(String(edge.parentId))
+                && ids.has(String(edge.childId))) : allEdges;
         }
     } catch (error) {
         topologyError = 'job_pipeline_setup_unavailable';
         console.error('Joblist: pipeline definitions could not be loaded.', error);
-    }
-
-    if (objectId != null) {
-        if (!/^\d+$/.test(String(objectId)))
-            throw new Error('Invalid monitoring object id.');
-        try {
-            const assignments = await window.swac.Model.load({
-                fromName: collection + '_join_oo',
-                fromWheres: {storage, filter: 'oo_id,eq,' + objectId}
-            });
-            for (const link of assignments.getSets()) {
-                if (link?.datajob_id != null) manual.add(String(link.datajob_id));
-            }
-        } catch {
-            assignmentError = true;
-        }
-        const ids = new Set(manual);
-        if (ids.size) {
-            relations = relations ?? await loadRelations(null, {collection, storage});
-            allEdges = relations;
-            // Include every active successor, without following links back to other roots.
-            const pending = [...ids];
-            for (let index = 0; index < pending.length; index++) {
-                for (const edge of relations) {
-                    const child = String(edge.childId);
-                    if (String(edge.parentId) === pending[index] && !ids.has(child)) {
-                        ids.add(child);
-                        pending.push(child);
-                    }
-                }
-            }
-            relations = relations.filter(edge => ids.has(String(edge.parentId)) && ids.has(String(edge.childId)));
-            const filter = 'id,in,' + [...ids].join(',');
-            fromWheres = {...fromWheres, filter: fromWheres.filter ? fromWheres.filter + '&filter=' + filter : filter};
-        } else {
-            // An empty assignment must never fall back to showing all jobs.
-            fromName = 'none';
-            fromWheres = {};
-            relations = [];
-        }
     }
 
     const template = new URL('../../sites/datajobs/joblist.html', import.meta.url);
@@ -321,20 +332,22 @@ export async function createJobList(container, {
     view = list.swac_comp;
 
     window.swac.lang.translateAll(container);
-    if (assignmentError) {
-        const notice = document.createElement('p');
-        notice.className = 'uk-alert-warning';
-        notice.textContent = window.swac.lang.getTranslationForId('core.sourceerror')
-            .replace('%source%', collection + '_join_oo');
-        container.prepend(notice);
-    }
     if (cards) {
         for (const row of rows()) cards.mount(row, row.swac_dataset);
+    } else if (linkedTable) {
+        view.refreshJobEffects = () => {
+            renderHeaders();
+            for (const row of rows()) {
+                const link = linkedTable.links.get(String(row.swac_dataset.id));
+                if (link) paintObjectEffects(row, link, storage);
+            }
+            view.getPlugin('TableHierarchy').swac_comp.filter();
+        };
+        view.refreshJobEffects();
     } else {
         effectsView = mountList(container, {
-            apiBase, smartdataurl, storage, collection, headers: view.options.fromHeaders,
-            storages: objectId == null ? [storage] : [...new Set([storage, ...settings().storages])]
-        }, rows, object, manual, renderHeaders);
+            apiBase, smartdataurl, storage, collection, headers: view.options.fromHeaders
+        }, rows, renderHeaders);
         view.refreshJobEffects = effectsView.refresh;
     }
     render();
@@ -385,7 +398,7 @@ export async function createJobList(container, {
         return refreshPromise;
     }
     async function refreshState() {
-        if (objectId != null && !rows().length) {
+        if (linkedTable && !rows().length) {
             render();
             return;
         }
@@ -403,13 +416,13 @@ export async function createJobList(container, {
             await Promise.all([...needed].map(async id => {
                 const info = next.get(id);
                 if (!info || info.pipelineLive) return;
-                if (info.log && (!cards || !info.contexts.length)) return;
+                if (info.log && (!(cards || linkedTable) || !info.contexts.length)) return;
                 try {
                     const load = () => latestLog(id, {});
                     const log = cards ? await cards.latest(id, load) : await load();
                     if (info.log && (!log || Date.parse(info.log.ts) >= Date.parse(log.ts))) return;
                     // Preserve the standalone log scope of the regular list.
-                    if (!cards && info.standalone && log?.chainid != null) return;
+                    if (!cards && !linkedTable && info.standalone && log?.chainid != null) return;
                     Object.assign(info, {log, logCurrent: !!log});
                 } catch (error) {
                     logError = text('job_logs_unavailable');

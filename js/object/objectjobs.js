@@ -1,5 +1,5 @@
 import ViewHandler from '/SWAC/swac/ViewHandler.js';
-import {settings, usages, objectTargets, targetKey, sessionKey, readJSON} from '../datajobs/effects.js';
+import {settings, loadObjectJobs, sessionKey, readJSON} from '../datajobs/effects.js';
 import {badge} from '../datajobs/effectview.js';
 import {ensureJobViewAvailable} from '../datajobs/jobavailability.js';
 import {createJobList, lastOutcome} from '../datajobs/joblist.js';
@@ -17,68 +17,6 @@ function translated(tag, key, className) {
     const element = node(tag, className, text(key));
     element.setAttribute('swac_lang', key);
     return element;
-}
-
-// Keep one entry per object, job storage and job id, including manual-only links.
-export function groupObjectJobs(objects, assignments, usage, context) {
-    const groups = new Map();
-    const owners = new Map();
-    let ambiguous = false;
-    for (const object of objects) {
-        if (!/^\d+$/.test(object?.id)) continue;
-        const group = {object, jobs: new Map()};
-        groups.set(String(object.id), group);
-        for (const target of objectTargets(object, context)) {
-            const key = targetKey(target);
-            if (!owners.has(key)) owners.set(key, []);
-            owners.get(key).push(group);
-        }
-    }
-    function entry(group, storage, id) {
-        if (!group.jobs.has(storage)) group.jobs.set(storage, new Map());
-        const jobs = group.jobs.get(storage);
-        if (!jobs.has(id)) jobs.set(id, {effects: [], manual: false});
-        return jobs.get(id);
-    }
-    for (const link of assignments) {
-        const group = groups.get(String(link?.oo_id));
-        const id = String(link?.datajob_id);
-        if (!group || !/^\d+$/.test(id)) continue;
-        if (usage.primary && !usage.primary.jobs.has(id)) continue;
-        entry(group, context.storage, id).manual = true;
-    }
-    for (const [job, effects] of usage.jobs) {
-        for (const effect of effects) {
-            const candidates = owners.get(effect.key) || [];
-            // A shared collection alone cannot identify the object.
-            if (candidates.length > 1) ambiguous = true;
-            for (const group of candidates) {
-                if (candidates.length > 1 && !group.jobs.get(job.storage)?.get(job.id)?.manual) continue;
-                entry(group, job.storage, job.id).effects.push(effect);
-            }
-        }
-    }
-    return {linked: [...groups.values()].filter(group => group.jobs.size), ambiguous};
-}
-
-async function loadGroups(context, objectId) {
-    const model = window.swac.Model;
-    const objects = await model.loadSets({fromName: 'tbl_observedobject',
-        fromWheres: {includes: 'id,name,data_collection,meta_collection', order: 'name,ASC'}});
-    const targets = new Map();
-    for (const object of objects) {
-        if (objectId != null && String(object.id) !== String(objectId)) continue;
-        for (const target of objectTargets(object, context)) targets.set(targetKey(target), target);
-    }
-    const [usage, assignments] = await Promise.all([
-        usages(context, [...targets.values()]),
-        model.loadSets({fromName: context.collection + '_join_oo'})
-            .catch(() => null)
-    ]);
-    const {linked, ambiguous} = groupObjectJobs(objects, assignments || [], usage, context);
-    const groups = linked.filter(group => objectId == null || String(group.object.id) === String(objectId));
-    groups.sort((a, b) => String(a.object.name).localeCompare(String(b.object.name)));
-    return {groups, ambiguous, partial: usage.partial || !assignments};
 }
 
 // Display only collections from the object definition on the configured instance.
@@ -164,7 +102,6 @@ function mountCard(row, record, link, object, storage, section, shared) {
     const effects = row.querySelector('[attrname="job_effects"]');
     function renderEffects() {
         effects.replaceChildren();
-        if (link.manual) effects.append(translated('span', 'object_jobs_manual', 'uk-label uk-margin-small-right'));
         for (const effect of link.effects) {
             const icon = badge(effect);
             if (link.effects.length > 1) icon.append(' · ' + effect.collection);
@@ -183,11 +120,7 @@ function mountCard(row, record, link, object, storage, section, shared) {
     when.append(translated('span', 'job_history_time', 'uk-text-meta uk-margin-small-right'), time);
     const database = row.insertCell();
     database.className = 'job-database';
-    const targets = link.effects.length ? link.effects : objectTargets(object, shared.context);
-    const collections = new Set(targets.map(target => target.collection));
-    if (!collections.size) database.append(translated('p', 'object_jobs_no_table', 'uk-text-muted'));
-    if (!link.effects.length && collections.size)
-        database.append(translated('div', 'object_jobs_manual_table', 'uk-text-meta'));
+    const collections = new Set(link.effects.map(effect => effect.collection));
     for (const collection of collections) {
         const details = node('details');
         const summary = node('summary', 'uk-text-bold', collection);
@@ -275,7 +208,7 @@ export async function createObjectJobs(container, {objectId} = {}) {
     container.replaceChildren(translated('p', 'job_effect_loading'));
     let result;
     try {
-        result = await loadGroups(context, objectId);
+        result = await loadObjectJobs(context, objectId);
     } catch {
         container.replaceChildren(translated('p', 'object_jobs_error', 'uk-alert-warning'));
         return;
@@ -288,8 +221,9 @@ export async function createObjectJobs(container, {objectId} = {}) {
         return pending.get(key);
     }
     container.replaceChildren();
-    if (result.partial) container.append(translated('p', 'object_jobs_partial', 'uk-alert-warning'));
-    if (result.ambiguous) container.append(translated('p', 'object_jobs_shared', 'uk-alert-warning'));
+    if (result.unavailable) container.append(translated('p', 'job_effect_failed', 'uk-alert-warning'));
+    else if (result.partial) container.append(translated('p', 'object_jobs_partial', 'uk-alert-warning'));
+    if (result.ambiguous) container.append(translated('p', 'job_effect_shared', 'uk-alert-warning'));
     if (!result.groups.length && !result.partial && !result.ambiguous)
         container.append(translated('p', 'object_jobs_empty', 'uk-text-muted'));
     for (const {object, jobs} of result.groups) {
