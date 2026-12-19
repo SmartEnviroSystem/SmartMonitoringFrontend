@@ -182,7 +182,7 @@ body.helios-prototype {
 .helios-prototype .uk-input:focus { border-color: var(--accent); }
 .helios-prototype .uk-input::placeholder { color: var(--muted); }
 .helios-prototype .uk-select:disabled { background-color: var(--surface-sunken); color: var(--muted); }
-.helios-prototype :is(.helios-button, .swac_collage_nav > button) {
+.helios-prototype :is(.helios-button, .swac_collage_nav > button, .swac_mediapreview_nav > button, .swac_mediapreview_timecontrols > button) {
   box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
   height: 36px; min-width: 36px; padding: 0 10px;
   border: 1px solid var(--edge); border-radius: var(--radius);
@@ -190,7 +190,7 @@ body.helios-prototype {
   font-size: 13px; line-height: 1; text-transform: none; white-space: nowrap;
   transition: background .15s, border-color .15s;
 }
-.helios-prototype :is(.helios-button, .swac_collage_nav > button):hover {
+.helios-prototype :is(.helios-button, .swac_collage_nav > button, .swac_mediapreview_nav > button, .swac_mediapreview_timecontrols > button):hover {
   background: var(--surface-hover); border-color: var(--accent); color: var(--text);
 }
 
@@ -295,7 +295,7 @@ body.helios-prototype {
 @keyframes helios-loading { to { background: var(--surface-hover); } }
 
 /* Skala: Farbskala, Bildzeit und Zeitachsen in derselben Zeile und Schrift */
-.helios-prototype :is(.helios-scale, .swac_collage_caption, .swac_collage_keogram_axis) {
+.helios-prototype :is(.helios-scale, .swac_collage_caption, .swac_collage_keogram_axis, .swac_mediapreview_timeaxis) {
   color: var(--muted); font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums;
 }
 .helios-prototype .helios-scale {
@@ -345,23 +345,23 @@ body.helios-prototype {
 /*    Die Klassennamen stammen aus den SWAC-Templates.                 */
 /* ------------------------------------------------------------------ */
 
-.helios-prototype .helios-mount > [id],
-.helios-prototype .helios-mount .swac_collage {
+.helios-prototype :is(.helios-mount, .swac_mediapreview_bigviewarea) > [id],
+.helios-prototype .swac_collage {
   grid-area: 1 / 1 / span 3; display: grid; grid-template: subgrid / minmax(0, 1fr);
   width: auto; min-width: 0;
 }
 
 /* SWAC fügt selbst Elemente in die Komponente ein. Ohne eigene Position belegen sie die
    freie Bedienzeile und liegen dann unsichtbar oder sichtbar über den Knöpfen. */
-.helios-prototype .helios-mount > [id] { position: relative; }
+.helios-prototype :is(.helios-mount, .swac_mediapreview_bigviewarea) > [id] { position: relative; }
 /* Leeres Element am Ende, darüber lädt SWAC beim Scrollen nach */
-.helios-prototype .helios-mount > [id] > span:empty { position: absolute; bottom: 0; }
+.helios-prototype :is(.helios-mount, .swac_mediapreview_bigviewarea) > [id] > span:empty { position: absolute; bottom: 0; }
 /* Lade- und Fehlerhinweise gehören auf die Bühne */
 .helios-prototype .helios-mount > .swac_coverMsg,
 .helios-prototype .helios-mount > [id] > .swac_dataerrormsg { grid-area: 1 / 1; place-self: center; z-index: 1; }
 /* Entwicklerhilfe beim Überfahren, solange debugmode in configuration.js an ist.
    Umriss statt Rahmen, weil ein Rahmen den Inhalt jedes Mal verschiebt. */
-.helios-prototype .helios-mount > [id] > .devhelper_pin {
+.helios-prototype :is(.helios-mount, .swac_mediapreview_bigviewarea) > [id] > .devhelper_pin {
   position: absolute; z-index: 1001; top: 0; left: 50%; right: auto; transform: translateX(-50%);
   padding: 2px 10px 3px; border: 0; border-radius: 0 0 6px 6px; font-size: 11px; line-height: 1.3;
 }
@@ -397,16 +397,16 @@ body.helios-prototype {
 .helios-prototype .swac_collage_mainimg { grid-area: 1 / 1; display: block; object-fit: contain; background: #000; }
 .helios-prototype .swac_collage_caption { grid-area: 2 / 1; align-self: center; text-align: center; }
 .helios-prototype .swac_collage_nav { grid-area: 3 / 1; display: flex; align-items: center; gap: 6px; margin: 0; }
-.helios-prototype .swac_collage_nav > .swac_collage_play { min-width: 44px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.helios-prototype .swac_collage_nav > .swac_collage_play:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--on-accent); }
+.helios-prototype :is(.swac_collage_nav > .swac_collage_play, .swac_mediapreview_nav > .swac_mediapreview_play) { min-width: 44px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.helios-prototype :is(.swac_collage_nav > .swac_collage_play, .swac_mediapreview_nav > .swac_mediapreview_play):hover { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--on-accent); }
 .helios-prototype .swac_collage_strip { order: 1; align-self: center; margin-left: 6px; padding: 0; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
 .helios-prototype .swac_collage_thumb { box-sizing: border-box; width: 66px; border-radius: 6px; overflow: hidden; }
 .helios-prototype .swac_collage_thumb img { aspect-ratio: 3 / 2; }
 .helios-prototype .swac_collage_thumb figcaption { padding: 3px 0 2px; color: var(--muted); font-size: 11px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .helios-prototype .swac_collage_selected { border-color: var(--accent); background: var(--accent-soft); }
 .helios-prototype .swac_collage_selected figcaption { color: var(--accent); font-weight: 600; }
-.helios-prototype .swac_collage_msg:empty { display: none; }
-.helios-prototype .swac_collage_msg {
+.helios-prototype :is(.swac_collage_msg, .swac_mediapreview_timemsg):empty { display: none; }
+.helios-prototype :is(.swac_collage_msg, .swac_mediapreview_timemsg) {
   grid-area: 1 / 1; align-self: end; position: relative; margin: 12px; padding: 8px 12px;
   border-radius: var(--radius); background: var(--warn-soft); color: var(--warn); font-size: 13px;
 }
@@ -423,6 +423,58 @@ body.helios-prototype {
 .helios-prototype .swac_collage_keogram_box_columns .swac_collage_keogram_axis { height: var(--scale-height); }
 .helios-prototype .swac_collage_keogram_box_columns .swac_collage_keogram_tick { top: 10px; }
 .helios-prototype .swac_collage_keogram_box_columns .swac_collage_keogram_tick::before { top: -10px; height: 6px; }
+
+/* Medienvorschau (Mediapreview): Bilder auf der Bühne, Zeitachse in der Skala, darunter links
+   die Seiten und rechts die Zeitsprünge */
+.helios-prototype .helios-mount [uk-filter] {
+  grid-area: 1 / 1 / span 3; min-width: 0; display: grid; column-gap: 24px;
+  grid-template: var(--stage-height) var(--scale-height) minmax(var(--controls-height), auto) / minmax(0, 1fr) auto;
+}
+.helios-prototype .helios-mount [uk-filter] > :has(> .swac_mediapreview_filterarea) { display: none; }
+.helios-prototype .swac_mediapreview_filter {
+  grid-area: 1 / 1 / auto / -1; box-sizing: border-box; height: 100%; margin: 0; padding: 8px; overflow-y: auto;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(110px, 1fr); gap: 8px;
+}
+.helios-prototype .swac_mediapreview_filter > .swac_repeatedForSet {
+  position: relative; display: block; width: auto; min-height: 0; margin: 0; padding: 0;
+  border-radius: 6px; overflow: hidden; background: #000;
+}
+.helios-prototype .swac_mediapreview_filter :is(.uk-card, .swac_mediapreview_mediaarea) { display: block; height: 100%; padding: 0; background: none; box-shadow: none; }
+.helios-prototype .swac_mediapreview_mediaarea img { display: block; width: 100%; height: 100%; object-fit: contain; color: transparent; }
+.helios-prototype .swac_mediapreview_filter > .swac_repeatedForSet:hover { outline: 2px solid var(--accent); }
+/* Aufnahmezeit unten im Bild, der Klick geht ans Bild */
+.helios-prototype .swac_mediapreview_filter > .swac_repeatedForSet > span {
+  position: absolute; left: 6px; bottom: 6px; z-index: 1; width: auto; padding: 3px 6px; border-radius: 4px; pointer-events: none;
+  background: rgba(0, 0, 0, .65); color: #fff; font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums;
+}
+.helios-prototype .swac_mediapreview_filter > .swac_repeatedForSet > span:has(> :empty) { display: none; }
+.helios-prototype .swac_mediapreview_timenav:not(.swac_dontdisplay) { display: contents; }
+.helios-prototype .swac_mediapreview_timemsg { grid-column: 1 / -1; z-index: 2; min-height: 0; }
+.helios-prototype .swac_mediapreview_timeaxis { grid-area: 2 / 1 / auto / -1; margin: 0; }
+.helios-prototype .swac_mediapreview_timeaxis_bar { margin-top: 6px; height: 10px; border-radius: 5px; background: var(--edge); }
+.helios-prototype .swac_mediapreview_timeaxis_page { border-radius: 5px; background: var(--accent); }
+.helios-prototype .swac_mediapreview_timeaxis_ticks { height: 16px; font-size: inherit; }
+.helios-prototype .swac_mediapreview_timeaxis_tick::before { border-left-color: currentColor; }
+.helios-prototype .swac_mediapreview_timeaxis_range { display: none; }
+.helios-prototype :is(.swac_mediapreview_nav, .swac_mediapreview_timecontrols) {
+  grid-row: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px; margin: 0; padding: 8px 0;
+}
+.helios-prototype .swac_mediapreview_nav { grid-column: 1; }
+.helios-prototype .swac_mediapreview_timecontrols { grid-column: 2; }
+/* Der Text ändert beim Blättern seine Breite. Am Ende der Zeile verschiebt er keine Knöpfe. */
+.helios-prototype .swac_mediapreview_pageinfo { order: 1; padding: 0 0 0 8px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.helios-prototype :is(.swac_mediapreview_playspeed, .swac_mediapreview_timepoint) { height: 36px; font-size: 13px; }
+.helios-prototype .swac_mediapreview_timepoint { width: 190px; }
+.helios-prototype .swac_mediapreview_nav > button:disabled { opacity: .45; cursor: default; }
+.helios-prototype .swac_mediapreview_nav > .swac_mediapreview_timetoggle[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+/* Großansicht der Medienvorschau, UIkit hängt sie direkt an den body */
+.helios-prototype .swac_mediapreview_bigview .uk-modal-dialog { box-sizing: border-box; min-height: 100vh; padding: 56px 32px 12px; background: var(--surface); color: var(--text); }
+.helios-prototype .swac_mediapreview_bigview .uk-modal-close-full { padding: 16px; background: none; color: var(--text); }
+.helios-prototype .swac_mediapreview_bigviewarea {
+  display: grid; height: calc(100vh - 68px);
+  grid-template: minmax(0, 1fr) var(--scale-height) minmax(var(--controls-height), auto) / minmax(0, 1fr);
+}
 
 /* Einstrahlung (Charts): Die Zeichenfläche endet mit der Bühne, die Zeitachse liegt in der Skala */
 .helios-prototype .swac_chart_nav[style*="hidden"] { display: none; }
@@ -448,6 +500,15 @@ body.helios-prototype {
   .helios-prototype .main-content { padding: 24px 20px 8px; }
   .helios-prototype .topbar { padding: 12px 20px; }
 }
+/* Niedrige Fenster: zwei statt drei Reihen, damit alle zwölf Bilder auf die Bühne passen */
+@media (max-height: 850px) and (min-width: 1051px) {
+  .helios-prototype .swac_mediapreview_filter { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+/* Seiten und Zeitsprünge untereinander */
+@media (max-width: 1399px) {
+  .helios-prototype :is(.swac_mediapreview_nav, .swac_mediapreview_timecontrols) { grid-column: 1 / -1; }
+  .helios-prototype .swac_mediapreview_timecontrols { grid-row: 4; padding-top: 0; }
+}
 @media (max-width: 1050px) {
   body.helios-prototype { --sidebar-width: 212px; }
   .helios-prototype .helios-grid { grid-template-columns: minmax(0, 1fr); }
@@ -468,6 +529,7 @@ body.helios-prototype {
   .helios-prototype .prototype-controls { flex-wrap: wrap; width: 100%; }
   .helios-prototype .prototype-controls label { flex: 1 1 140px; }
   .helios-prototype .prototype-controls select { width: 100%; }
+  .helios-prototype .swac_mediapreview_filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* Vorschaubilder unter die Knöpfe, sonst bleibt kein Platz */
   .helios-prototype #helios_clouds .swac_collage_nav { flex-wrap: wrap; padding: 8px 0; }
   .helios-prototype #helios_clouds .swac_collage_strip { flex-basis: 100%; margin: 0; }

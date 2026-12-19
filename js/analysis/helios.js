@@ -15,6 +15,10 @@ const pages = {
     title: "Wolkenbild-Viewer",
     description: "AllSky-Aufnahmen aus unimunic_asi mit der vorhandenen Collage-Bildnavigation."
   },
+  medienvorschau: {
+    title: "Medienvorschau",
+    description: "AllSky-Aufnahmen aus unimunic_asi als Bildergalerie mit Seiten- und Zeitnavigation."
+  },
   keogramm: {
     title: "Keogramm",
     description: "Zeitlicher Verlauf der AllSky-Bilder als Nord-Süd-Keogramm."
@@ -45,7 +49,7 @@ const pages = {
   }
 };
 
-// Konfiguration der vier SWAC-Ansichten (deaktivierte Ansichten zeigen den Platzhalter)
+// Konfiguration der SWAC-Ansichten (deaktivierte Ansichten zeigen den Platzhalter)
 const viewConfigs = [
   {
     id: "helios_map",
@@ -90,6 +94,19 @@ const viewConfigs = [
     order: "ts,asc",
     filter: "ts,ge,2025-09-11T10:00:00+02:00",
     description: "Einstrahlung · Paris · bis zu 600 Messwerte ab 11.09.2025, 10:00 Uhr (UTC+02:00)"
+  },
+  {
+    id: "helios_media",
+    page: "medienvorschau",
+    enabled: true,
+    component: "Mediapreview",
+    collection: "unimunic_asi",
+    includes: "id,ts,mimetype,origin_url",
+    size: 12,
+    order: "ts,asc",
+    // Hat keine Dashboard-Kachel, lädt Daten und Bilder deshalb erst beim Öffnen
+    loadOnOpen: true,
+    description: "AllSky-Bilder · LMU München · 12 Bilder je Seite"
   }
 ];
 
@@ -153,6 +170,15 @@ window.helios_irradiance_options = {
   ])
 };
 
+window.helios_media_options = {
+  pageSize: 12,
+  pathAttr: "origin_url",
+  tsAttr: "ts",
+  filteractive: false,
+  // Die Bilder haben keinen Titel, deshalb steht die Aufnahmezeit unter jedem Bild
+  customBeforeAddSet: set => { set.title = new Date(set.ts).toLocaleTimeString("de-DE"); }
+};
+
 // Optionen des Linechart-Plugins. SWAC liest sie nur unter <Plugin>_<Komponente>_options,
 // in helios_irradiance_options bleiben sie wirkungslos.
 window.Linechart_helios_irradiance_options = {
@@ -178,6 +204,9 @@ window.Linechart_helios_irradiance_options = {
   }
 };
 
+// Wird wahr, sobald SWAC gestartet ist und Ansichten geladen werden können
+let swacReady = false;
+
 // DOM-Referenzen
 const pageTitle = document.getElementById("pageTitle");
 const pageDescription = document.getElementById("pageDescription");
@@ -202,6 +231,12 @@ function closeMobileMenu() {
   sidebar.classList.remove("open");
   backdrop.hidden = true;
   menuToggle.setAttribute("aria-expanded", "false");
+}
+
+// Während des Ladens ist swac_comp noch ein leeres Objekt, erst der Navigator macht die Vorschau bedienbar
+function getMediapreview() {
+  const host = document.getElementById("helios_media");
+  return host && host.swac_comp && host.swac_comp.navigator ? host.swac_comp : null;
 }
 
 function getIrradianceChart() {
@@ -265,6 +300,10 @@ function resizeViews() {
     if (cfg.component === "Charts" && getIrradianceChart()) {
       getIrradianceChart().resize();
     }
+    // Die Zeitachse braucht ihre Breite, die sie ausgeblendet noch nicht hat
+    if (cfg.component === "Mediapreview" && getMediapreview()) {
+      getMediapreview().updateTimeNavigation();
+    }
   }
 }
 
@@ -280,6 +319,9 @@ function moveActiveView(page) {
     }
     if (cfg.page === page) {
       activeConfig = cfg;
+    } else if (cfg.component === "Mediapreview" && getMediapreview()) {
+      // Sonst blättert die ausgeblendete Vorschau weiter und lädt Bilder nach
+      getMediapreview().pause();
     }
   }
 
@@ -287,6 +329,9 @@ function moveActiveView(page) {
   if (activeConfig) {
     const badge = document.getElementById(activeConfig.id + "_badge");
     setBadgeText(singlePanelStatus, badge ? badge.textContent : "In Vorbereitung");
+    if (activeConfig.loadOnOpen && swacReady) {
+      loadView(activeConfig);
+    }
   } else {
     setBadgeText(singlePanelStatus, "In Vorbereitung");
   }
@@ -626,9 +671,10 @@ function drawRaster(comp, cfg, raster) {
 // --- SWAC-Komponenten laden ---
 
 async function loadView(cfg) {
-  if (!cfg.enabled) {
+  if (!cfg.enabled || cfg.started) {
     return;
   }
+  cfg.started = true;
 
   const mount = document.getElementById(cfg.id + "_mount");
   const statusEl = document.getElementById(cfg.id + "_status");
@@ -755,6 +801,23 @@ async function loadView(cfg) {
       setBadge("Aktiv");
       statusEl.textContent = "Timeline bewegen, um die rote Zeitmarkierung zu setzen. Datenzeit: "
         + new Date(first.ts).toLocaleString("de-DE");
+    } else if (cfg.component === "Mediapreview") {
+      if (!getMediapreview()) {
+        throw new Error("Mediapreview konnte nicht initialisiert werden.");
+      }
+      const hint = "Bild anklicken, um es groß zu öffnen und abzuspielen.";
+      host.addEventListener("error", event => {
+        if (event.target.matches && event.target.matches(".swac_mediapreview_mediaarea img")) {
+          statusEl.textContent = "Mindestens eine Bilddatei ist nicht erreichbar. Bitte Verbindung prüfen.";
+          setBadge("Bild nicht erreichbar");
+        }
+      }, true);
+      document.addEventListener("swac_" + cfg.id + "_mediapreview_page", () => {
+        statusEl.textContent = hint;
+        setBadge("Aktiv");
+      });
+      setBadge("Aktiv");
+      statusEl.textContent = hint;
     }
 
     requestAnimationFrame(resizeViews);
@@ -771,7 +834,10 @@ showPage(pages[startPage] ? startPage : "dashboard", false);
 
 // Nach dem Start von SWAC die aktivierten Ansichten laden
 document.addEventListener("swac_components_complete", async () => {
+  swacReady = true;
   for (const cfg of viewConfigs) {
-    await loadView(cfg);
+    if (!cfg.loadOnOpen || cfg.page === getPageFromHash()) {
+      await loadView(cfg);
+    }
   }
 }, { once: true });

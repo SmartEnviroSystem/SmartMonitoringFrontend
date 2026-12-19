@@ -43,6 +43,7 @@
       <p class="nav-heading">Auswertung</p>
       <button class="nav-link" type="button" data-page="karte"><span uk-icon="location" aria-hidden="true"></span> Karte</button>
       <button class="nav-link" type="button" data-page="wolkenbilder"><span uk-icon="image" aria-hidden="true"></span> Wolkenbilder</button>
+      <button class="nav-link" type="button" data-page="medienvorschau"><span uk-icon="thumbnails" aria-hidden="true"></span> Medienvorschau</button>
       <button class="nav-link" type="button" data-page="keogramm"><span uk-icon="album" aria-hidden="true"></span> Keogramm</button>
       <button class="nav-link" type="button" data-page="einstrahlung"><span uk-icon="bolt" aria-hidden="true"></span> Einstrahlungsdaten</button>
       <button class="nav-link" type="button" data-page="satelliten"><span uk-icon="world" aria-hidden="true"></span> Satellitendaten</button>
@@ -174,6 +175,16 @@
           </article>
         </div>
       </section>
+
+      <!-- Bereiche ohne Dashboard-Kachel warten hier, bis die Seitenleiste sie in die Einzelansicht holt -->
+      <div id="helios_media_slot" hidden>
+        <span id="helios_media_badge" class="panel-status" data-state="loading">Wird geladen</span>
+        <div id="helios_media_view" class="helios-component" data-helios-page="medienvorschau">
+          <div id="helios_media_mount" class="helios-mount"></div>
+          <p id="helios_media_status" class="helios-data-status">Datenquelle wird geprüft …</p>
+          <p id="helios_media_source" class="helios-source"></p>
+        </div>
+      </div>
 
       <!-- Einzelansicht für ausgewählte Bereiche -->
       <section id="singleView" class="single-view" hidden aria-label="Einzelansicht">
