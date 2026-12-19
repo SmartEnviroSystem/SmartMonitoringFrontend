@@ -13,6 +13,13 @@ function node(tag, className = '', content = '') {
     return element;
 }
 
+function chevron() {
+    const icon = node('span', 'object-chevron');
+    icon.setAttribute('uk-icon', 'chevron-right');
+    icon.setAttribute('aria-hidden', 'true');
+    return icon;
+}
+
 function translated(tag, key, className) {
     const element = node(tag, className, text(key));
     element.setAttribute('swac_lang', key);
@@ -84,9 +91,9 @@ async function mountTable(host, collection, objectId, shared) {
 function mountCard(row, record, link, object, storage, section, shared) {
     const name = row.querySelector('a');
     name.href = window.swac.config.app_root + '/sites/datajobs/job_detals.html?' + new URLSearchParams({id: record.id, storage});
-    const toggle = node('button', 'uk-icon-button uk-margin-small-right');
+    const toggle = node('button', 'job-toggle');
     toggle.type = 'button';
-    toggle.setAttribute('uk-icon', 'chevron-down');
+    toggle.append(chevron());
     toggle.setAttribute('aria-expanded', 'true');
     toggle.setAttribute('aria-label', record.name || '#' + record.id);
     toggle.addEventListener('click', () => {
@@ -123,7 +130,8 @@ function mountCard(row, record, link, object, storage, section, shared) {
     const collections = new Set(link.effects.map(effect => effect.collection));
     for (const collection of collections) {
         const details = node('details');
-        const summary = node('summary', 'uk-text-bold', collection);
+        const summary = node('summary', 'uk-text-bold');
+        summary.append(chevron(), collection);
         const host = node('div', 'uk-overflow-auto');
         const loading = node('span');
         loading.setAttribute('uk-spinner', 'ratio: 0.6');
@@ -234,9 +242,6 @@ export async function createObjectJobs(container, {objectId} = {}) {
         sections.push(section);
         const count = [...jobs.values()].reduce((sum, map) => sum + map.size, 0);
         const summary = node('summary', 'uk-card-header');
-        const chevron = node('span', 'object-chevron');
-        chevron.setAttribute('uk-icon', 'chevron-right');
-        chevron.setAttribute('aria-hidden', 'true');
         const counter = node('span', 'uk-badge uk-margin-small-left', count);
         const failed = new Set();
         section.jobs = jobs;
@@ -246,7 +251,7 @@ export async function createObjectJobs(container, {objectId} = {}) {
             else failed.delete(key);
             counter.classList.toggle('object-jobs-failed', failed.size > 0);
         };
-        summary.append(chevron, node('span', 'uk-text-bold', object.name || '#' + object.id), counter);
+        summary.append(chevron(), node('span', 'uk-text-bold', object.name || '#' + object.id), counter);
         const body = node('div', 'uk-card-body');
         const detail = translated('a', 'object_jobs_details', 'uk-link-text');
         detail.href = window.swac.config.app_root + '/sites/object/view.html?' + new URLSearchParams({oo_id: object.id,

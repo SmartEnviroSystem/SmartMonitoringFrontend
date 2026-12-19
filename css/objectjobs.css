@@ -1,14 +1,11 @@
 .object-jobs summary {
     cursor: pointer;
-}
-
-.object-jobs > summary {
     display: flex;
     align-items: center;
     list-style: none;
 }
 
-.object-jobs > summary::-webkit-details-marker {
+.object-jobs summary::-webkit-details-marker {
     display: none;
 }
 
@@ -22,13 +19,23 @@
     overflow-wrap: anywhere;
 }
 
-.object-jobs > summary > .object-chevron {
+.object-jobs .job-toggle {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+}
+
+.object-jobs .object-chevron {
     flex: none;
     margin-right: .5rem;
     transition: transform .2s ease;
 }
 
-.object-jobs[open] > summary > .object-chevron {
+.object-jobs[open] > summary > .object-chevron,
+.object-jobs details[open] > summary > .object-chevron,
+.object-jobs .job-toggle[aria-expanded="true"] > .object-chevron {
     transform: rotate(90deg);
 }
 
@@ -104,8 +111,4 @@
 
 .job-cards > table > tbody > tr.job-collapsed > td:not(:first-child) {
     display: none;
-}
-
-.job-cards .job-collapsed .uk-icon-button[aria-expanded="false"] {
-    transform: rotate(-90deg);
 }
