@@ -48,6 +48,8 @@ export async function openMenu(devices, start, end, zoom) {
                     continue;
                 for (const [name, value] of Object.entries({oo_id: device.id, [entry.source]: source, start, end}))
                     target.searchParams.set(name, value);
+                if (device.originKey === 'helios')
+                    target.searchParams.set('source', 'helios');
                 const item = document.createElement('li');
                 const link = document.createElement('a');
                 link.href = target.href;
