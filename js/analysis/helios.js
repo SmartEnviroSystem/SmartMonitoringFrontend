@@ -15,6 +15,10 @@ const pages = {
     title: "Wolkenbild-Viewer",
     description: "AllSky-Aufnahmen aus unimunic_asi mit der vorhandenen Collage-Bildnavigation."
   },
+  medienvorschau: {
+    title: "Medienvorschau",
+    description: "AllSky-Aufnahmen aus unimunic_asi als Bildergalerie mit Seiten- und Zeitnavigation."
+  },
   keogramm: {
     title: "Keogramm",
     description: "Zeitlicher Verlauf der AllSky-Bilder als Nord-Süd-Keogramm."
@@ -45,7 +49,7 @@ const pages = {
   }
 };
 
-// Konfiguration der vier SWAC-Ansichten (deaktivierte Ansichten zeigen den Platzhalter)
+// Konfiguration der SWAC-Ansichten (deaktivierte Ansichten zeigen den Platzhalter)
 const viewConfigs = [
   {
     id: "helios_map",
@@ -90,8 +94,35 @@ const viewConfigs = [
     order: "ts,asc",
     filter: "ts,ge,2025-09-11T10:00:00+02:00",
     description: "Einstrahlung · Paris · bis zu 600 Messwerte ab 11.09.2025, 10:00 Uhr (UTC+02:00)"
+  },
+  {
+    id: "helios_media",
+    page: "medienvorschau",
+    enabled: true,
+    component: "Mediapreview",
+    collection: "unimunic_asi",
+    includes: "id,ts,mimetype,origin_url",
+    size: 12,
+    order: "ts,asc",
+    // Hat keine Dashboard-Kachel, lädt Daten und Bilder deshalb erst beim Öffnen
+    loadOnOpen: true,
+    description: "AllSky-Bilder · LMU München · 12 Bilder je Seite"
   }
 ];
+
+// Zustand je Badge-Text, css/helios.css färbt das Badge darüber ein
+const badgeStates = {
+  "Wird geladen": "loading",
+  "Aktiv": "ok",
+  "Bild nicht erreichbar": "warn",
+  "Nicht verfügbar": "error"
+};
+
+// Liest eine CSS-Variable aus css/helios.css. Diagramme werden auf ein Canvas gezeichnet,
+// das CSS nicht erreicht. So kommen Farben und Höhen trotzdem aus einer Quelle.
+function cssValue(name) {
+  return getComputedStyle(document.body).getPropertyValue(name).trim();
+}
 
 // Globale SWAC-Optionen für die einzelnen Komponenten
 window.helios_map_options = {
@@ -101,7 +132,6 @@ window.helios_map_options = {
   showWhenNoData: true,
   areaShape: "rect",
   areaSize: 1,
-  areaColorAttr: "heliosRasterColor",
   areaStyle: {
     stroke: false,
     fillOpacity: 0.85,
@@ -135,11 +165,47 @@ window.helios_irradiance_options = {
     ["Linechart", {
       id: "Linechart",
       active: true,
-      legend: { display: false },
-      scales: { x: { type: "time" } }
+      legend: { display: false }
     }]
   ])
 };
+
+window.helios_media_options = {
+  pageSize: 12,
+  pathAttr: "origin_url",
+  tsAttr: "ts",
+  filteractive: false,
+  // Die Bilder haben keinen Titel, deshalb steht die Aufnahmezeit unter jedem Bild
+  customBeforeAddSet: set => { set.title = new Date(set.ts).toLocaleTimeString("de-DE"); }
+};
+
+// Optionen des Linechart-Plugins. SWAC liest sie nur unter <Plugin>_<Komponente>_options,
+// in helios_irradiance_options bleiben sie wirkungslos.
+window.Linechart_helios_irradiance_options = {
+  scales: {
+    x: {
+      type: "time",
+      title: { display: false },
+      time: {
+        tooltipFormat: "dd.MM.yyyy HH:mm:ss",
+        displayFormats: { second: "HH:mm:ss", minute: "HH:mm", hour: "HH:mm" }
+      },
+      ticks: { color: () => cssValue("--muted"), maxRotation: 0, autoSkipPadding: 24, align: "inner", includeBounds: false },
+      grid: { color: () => cssValue("--edge") },
+      // Zeitachse genau so hoch wie die Skala-Zeile, damit das Diagramm mit den Bildern endet
+      afterFit: scale => { scale.height = parseFloat(cssValue("--scale-height")); }
+    },
+    y_irradiance: {
+      title: { display: false },
+      ticks: { color: () => cssValue("--muted"), includeBounds: false },
+      grid: { color: () => cssValue("--edge") },
+      afterFit: scale => { scale.width += 8; }
+    }
+  }
+};
+
+// Wird wahr, sobald SWAC gestartet ist und Ansichten geladen werden können
+let swacReady = false;
 
 // DOM-Referenzen
 const pageTitle = document.getElementById("pageTitle");
@@ -157,6 +223,7 @@ const sidebar = document.getElementById("sidebar");
 const backdrop = document.getElementById("mobileBackdrop");
 const menuToggle = document.getElementById("menuToggle");
 const searchInput = document.getElementById("navigationSearch");
+const themeToggle = document.getElementById("themeToggle");
 
 // --- Navigation & Layout ---
 
@@ -164,6 +231,61 @@ function closeMobileMenu() {
   sidebar.classList.remove("open");
   backdrop.hidden = true;
   menuToggle.setAttribute("aria-expanded", "false");
+}
+
+// Während des Ladens ist swac_comp noch ein leeres Objekt, erst der Navigator macht die Vorschau bedienbar
+function getMediapreview() {
+  const host = document.getElementById("helios_media");
+  return host && host.swac_comp && host.swac_comp.navigator ? host.swac_comp : null;
+}
+
+function getIrradianceChart() {
+  const host = document.getElementById("helios_irradiance");
+  const linechart = host && host.swac_comp && host.swac_comp.plugins
+    ? host.swac_comp.plugins.get("Linechart")
+    : null;
+  return linechart && linechart.swac_comp ? linechart.swac_comp.chart : null;
+}
+
+// Füllt die Bühne mit dem Diagramm und übernimmt die Farben des aktuellen Designs
+function styleChart(chart) {
+  chart.options.maintainAspectRatio = false;
+  chart.options.plugins.tooltip = {
+    displayColors: false,
+    callbacks: { label: item => "Einstrahlung: " + item.formattedValue }
+  };
+  for (const dataset of chart.data.datasets) {
+    dataset.borderColor = cssValue("--chart-line");
+    dataset.backgroundColor = cssValue("--chart-fill");
+    dataset.borderWidth = 2;
+    dataset.pointRadius = 0;
+    dataset.pointHitRadius = 10;
+    dataset.fill = "start";
+  }
+  chart.resize();
+  chart.update("none");
+}
+
+// Wechselt zwischen hellem und dunklem Design und merkt sich die Wahl
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem("helios_theme", theme);
+  themeToggle.setAttribute("aria-pressed", String(theme === "dark"));
+  const chart = getIrradianceChart();
+  if (chart) {
+    styleChart(chart);
+  }
+}
+
+themeToggle.setAttribute("aria-pressed", String(document.documentElement.dataset.theme === "dark"));
+themeToggle.addEventListener("click", () => {
+  setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+});
+
+// Setzt Text und Farbe eines Status-Badges
+function setBadgeText(badge, text) {
+  badge.textContent = text;
+  badge.dataset.state = badgeStates[text] || "idle";
 }
 
 function resizeViews() {
@@ -175,11 +297,12 @@ function resizeViews() {
     if (cfg.component === "Worldmap2d" && host.swac_comp && host.swac_comp.viewer) {
       host.swac_comp.viewer.invalidateSize();
     }
-    if (cfg.component === "Charts" && host.swac_comp && host.swac_comp.plugins) {
-      const linechart = host.swac_comp.plugins.get("Linechart");
-      if (linechart && linechart.swac_comp && linechart.swac_comp.chart) {
-        linechart.swac_comp.chart.resize();
-      }
+    if (cfg.component === "Charts" && getIrradianceChart()) {
+      getIrradianceChart().resize();
+    }
+    // Die Zeitachse braucht ihre Breite, die sie ausgeblendet noch nicht hat
+    if (cfg.component === "Mediapreview" && getMediapreview()) {
+      getMediapreview().updateTimeNavigation();
     }
   }
 }
@@ -196,15 +319,21 @@ function moveActiveView(page) {
     }
     if (cfg.page === page) {
       activeConfig = cfg;
+    } else if (cfg.component === "Mediapreview" && getMediapreview()) {
+      // Sonst blättert die ausgeblendete Vorschau weiter und lädt Bilder nach
+      getMediapreview().pause();
     }
   }
 
   singlePlaceholder.hidden = activeConfig !== null;
   if (activeConfig) {
     const badge = document.getElementById(activeConfig.id + "_badge");
-    singlePanelStatus.textContent = badge ? badge.textContent : "In Vorbereitung";
+    setBadgeText(singlePanelStatus, badge ? badge.textContent : "In Vorbereitung");
+    if (activeConfig.loadOnOpen && swacReady) {
+      loadView(activeConfig);
+    }
   } else {
-    singlePanelStatus.textContent = "In Vorbereitung";
+    setBadgeText(singlePanelStatus, "In Vorbereitung");
   }
 
   requestAnimationFrame(resizeViews);
@@ -487,6 +616,8 @@ function drawRaster(comp, cfg, raster) {
       if (!area) {
         throw new Error("Worldmap2d konnte die Rasterfläche nicht erstellen.");
       }
+      // Worldmap2d färbt Flächen nur noch über die Datadescription (SWAC #77)
+      area.setStyle({ fillColor: feature.set.heliosRasterColor });
 
       area.setBounds([
         [raster.latitudeEdges[row], raster.longitudeEdges[col]],
@@ -516,6 +647,10 @@ function drawRaster(comp, cfg, raster) {
       [raster.latitudeEdges[0], raster.longitudeEdges[0]],
       [raster.latitudeEdges[raster.latitudeEdges.length - 1], raster.longitudeEdges[raster.longitudeEdges.length - 1]]
     ];
+    // Größe neu messen, sonst wählt die Karte gelegentlich einen zu nahen Ausschnitt
+    comp.viewer.invalidateSize();
+    // Zwischenstufen erlauben, damit das Raster die Karte ausfüllt
+    comp.viewer.options.zoomSnap = 0.25;
     comp.viewer.fitBounds(bounds, { padding: [12, 12], maxZoom: 10 });
 
     document.getElementById("helios_raster_min").textContent =
@@ -536,30 +671,27 @@ function drawRaster(comp, cfg, raster) {
 // --- SWAC-Komponenten laden ---
 
 async function loadView(cfg) {
-  if (!cfg.enabled) {
+  if (!cfg.enabled || cfg.started) {
     return;
   }
+  cfg.started = true;
 
   const mount = document.getElementById(cfg.id + "_mount");
   const statusEl = document.getElementById(cfg.id + "_status");
   const sourceEl = document.getElementById(cfg.id + "_source");
   const badgeEl = document.getElementById(cfg.id + "_badge");
-  const panelEl = document.getElementById(cfg.id + "_panel");
 
   function setBadge(text) {
-    badgeEl.textContent = text;
+    setBadgeText(badgeEl, text);
     const activeDetail = detailSlot.querySelector("[data-helios-page]");
     if (activeDetail && activeDetail.dataset.heliosPage === cfg.page) {
-      singlePanelStatus.textContent = text;
+      setBadgeText(singlePanelStatus, text);
     }
   }
 
   const placeholder = mount.querySelector("[data-helios-placeholder]");
   if (placeholder) {
     placeholder.remove();
-  }
-  if (panelEl) {
-    panelEl.classList.remove("helios-inactive-panel");
   }
 
   statusEl.hidden = false;
@@ -660,14 +792,32 @@ async function loadView(cfg) {
         statusEl.textContent = "Geladen. Datenzeit: " + firstDate + " · " + lastDate;
       }
     } else if (cfg.component === "Charts") {
-      const linechart = comp && comp.plugins ? comp.plugins.get("Linechart") : null;
-      const chart = linechart && linechart.swac_comp ? linechart.swac_comp.chart : null;
+      const chart = getIrradianceChart();
       if (!chart) {
         throw new Error("Linechart konnte nicht initialisiert werden.");
       }
+      styleChart(chart);
+      document.getElementById("helios_irradiance_legend").hidden = false;
       setBadge("Aktiv");
       statusEl.textContent = "Timeline bewegen, um die rote Zeitmarkierung zu setzen. Datenzeit: "
         + new Date(first.ts).toLocaleString("de-DE");
+    } else if (cfg.component === "Mediapreview") {
+      if (!getMediapreview()) {
+        throw new Error("Mediapreview konnte nicht initialisiert werden.");
+      }
+      const hint = "Bild anklicken, um es groß zu öffnen und abzuspielen.";
+      host.addEventListener("error", event => {
+        if (event.target.matches && event.target.matches(".swac_mediapreview_mediaarea img")) {
+          statusEl.textContent = "Mindestens eine Bilddatei ist nicht erreichbar. Bitte Verbindung prüfen.";
+          setBadge("Bild nicht erreichbar");
+        }
+      }, true);
+      document.addEventListener("swac_" + cfg.id + "_mediapreview_page", () => {
+        statusEl.textContent = hint;
+        setBadge("Aktiv");
+      });
+      setBadge("Aktiv");
+      statusEl.textContent = hint;
     }
 
     requestAnimationFrame(resizeViews);
@@ -684,7 +834,10 @@ showPage(pages[startPage] ? startPage : "dashboard", false);
 
 // Nach dem Start von SWAC die aktivierten Ansichten laden
 document.addEventListener("swac_components_complete", async () => {
+  swacReady = true;
   for (const cfg of viewConfigs) {
-    await loadView(cfg);
+    if (!cfg.loadOnOpen || cfg.page === getPageFromHash()) {
+      await loadView(cfg);
+    }
   }
 }, { once: true });
