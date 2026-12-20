@@ -378,7 +378,7 @@ export async function createJobList(container, {
             const failures = (body.jobs || [body.job]).filter(job => job.state === 'failed' || job.paramError || job.error);
             if (failures.length) {
                 const details = failures.map(job => {
-                    const reason = [...new Set([job.paramError, job.statemsg, job.error].filter(Boolean))].join(' — ');
+                    const reason = [...new Set([job.paramError, job.statemsg, job.error].filter(Boolean))].join(' - ');
                     return (job.name || '#' + (job.id ?? id)) + ': ' + (reason || text('job_result_error'));
                 });
                 throw new Error(details.join('; '));
@@ -463,7 +463,9 @@ export async function createJobList(container, {
         renderHeaders();
         for (const row of rows()) {
             const info = current(row.swac_dataset);
-            if (cards) cards.update(row, info);
+            if (cards) cards.update(row, info, memberships(row.swac_dataset).map(pipeline => ({
+                pipeline, snapshot: pipelineStates.get(String(pipeline.id))
+            })));
             const waiting = !!waitingSingleJob(row.swac_dataset);
             for (const [action, key] of [
                 ['play', waiting ? 'job_start_waiting_title' : 'job_start'],
@@ -603,7 +605,7 @@ function resultMessage(log, text) {
     }
     const message = typeof result === 'object' && result !== null
         ? String(result.statemsg || result.stateMsg || result.paramError || '') : '';
-    return [errorDescription(log, text), message].filter(Boolean).join(' — ');
+    return [errorDescription(log, text), message].filter(Boolean).join(' - ');
 }
 
 function resultState(log) {
@@ -616,15 +618,15 @@ function resultState(log) {
 }
 
 export function lastOutcome(log) {
-    if (!log) return '—';
+    if (!log) return '-';
     const yes = value => value === true || value === 'true' || value === 1;
     const no = value => value === false || value === 'false' || value === 0;
     if (yes(log.iserror) || yes(log.wastimeout)
             || ['failed', 'error', 'timeout', 'stopped', 'aborted', 'cancelled'].includes(resultState(log))) return 'failed';
-    if (['running', 'scheduled', 'waiting', 'skipped'].includes(resultState(log))) return '—';
+    if (['running', 'scheduled', 'waiting', 'skipped'].includes(resultState(log))) return '-';
     if (['finished', 'replayed', 'ok', 'success'].includes(resultState(log))
             || (no(log.iserror) && no(log.wastimeout))) return 'ok';
-    return '—';
+    return '-';
 }
 
 async function loadJobRelations(view, {collection, storage}) {

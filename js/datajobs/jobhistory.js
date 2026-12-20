@@ -25,7 +25,7 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
             values.forEach(value => {
                 const cell = row.appendChild(node('td'));
                 if (value instanceof Node) cell.appendChild(value);
-                else cell.textContent = value ?? '—';
+                else cell.textContent = value ?? '-';
             });
         });
         const wrapper = node('div', null, 'uk-overflow-auto');
@@ -76,7 +76,7 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
     const renderLogs = logs => table(['job_history_step', 'job_column_name', 'job_history_time',
         'job_column_status', 'job_column_last_duration', 'job_history_error', 'job_history_details'],
         logs.map(log => [log.step, names(log.datajob_id), log.ts, status(log), formatDuration(log.durationms),
-            resultMessage(log) || '—', snapshot(log)]));
+            resultMessage(log) || '-', snapshot(log)]));
 
     async function preview(chainrunid, button, target) {
         button.disabled = true;
@@ -120,7 +120,7 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
             for (const group of groups.values()) {
                 const log = group[0];
                 const details = host.appendChild(node('details', null, 'uk-margin-small'));
-                details.appendChild(node('summary', (log.ts || '—') + ' · '
+                details.appendChild(node('summary', (log.ts || '-') + ' - '
                     + (log.chainrunid || text('job_history_legacy'))));
                 const content = details.appendChild(node('div'));
                 let loaded = false;
@@ -161,7 +161,7 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
 }
 
 export function formatDuration(value) {
-    if (value == null || value === '' || !Number.isFinite(Number(value)) || Number(value) < 0) return '—';
+    if (value == null || value === '' || !Number.isFinite(Number(value)) || Number(value) < 0) return '-';
     const ms = Number(value);
     return ms < 1000 ? ms + ' ms' : (ms / 1000).toFixed(2) + ' s';
 }

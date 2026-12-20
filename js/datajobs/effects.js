@@ -88,7 +88,7 @@ export function buildIndex(list, storage) {
             continue;
         }
         const job = {id: String(raw.id), storage, name: name(raw.name) || '#' + raw.id,
-            action: name(raw.action) || '—', effects: [], error: raw.error != null,
+            action: name(raw.action) || '-', effects: [], error: raw.error != null,
             incomplete: !Array.isArray(raw.effects)};
         jobs.set(job.id, job);
         const seen = new Set();

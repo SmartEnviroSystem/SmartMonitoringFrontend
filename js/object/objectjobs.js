@@ -1,5 +1,6 @@
 import ViewHandler from '/SWAC/swac/ViewHandler.js';
 import {settings, loadObjectJobs, sessionKey, readJSON} from '../datajobs/effects.js';
+import {createHistoryLoader} from '../datajobs/jobhistory.js';
 import {badge} from '../datajobs/effectview.js';
 import {ensureJobViewAvailable} from '../datajobs/jobavailability.js';
 import {createJobList, lastOutcome} from '../datajobs/joblist.js';
@@ -61,7 +62,7 @@ async function mountTable(host, collection, objectId, shared) {
         customAfterAddSet(set, rows) {
             for (const value of set.cells) {
                 const cell = rows[0].insertCell();
-                cell.textContent = value == null ? '—' : typeof value === 'object' ? JSON.stringify(value) : value;
+                cell.textContent = value == null ? '-' : typeof value === 'object' ? JSON.stringify(value) : value;
                 cell.title = cell.textContent;
             }
         }
@@ -85,7 +86,69 @@ async function mountTable(host, collection, objectId, shared) {
         else view.addData(collection, records.map((record, index) => ({
             id: index + 1, cells: columns.map(column => record[column])
         })));
+        return time ? records[0]?.[time.name] : null;
     };
+}
+
+function dateLabel(value) {
+    const date = new Date(value ?? NaN);
+    return Number.isFinite(+date) ? date.toLocaleString(window.swac.lang.activeLang) : '';
+}
+
+async function previousRun(history, chain, pending) {
+    const logs = await history.loadLogs('chainid', chain, 100);
+    const last = logs.find(log => log.chainrunid && !pending.includes(log.chainrunid));
+    if (!last) return logs.length >= 100 ? null : {label: 'object_jobs_no_run'};
+    const steps = await history.loadLogs('chainrunid', last.chainrunid, 1000);
+    if (!steps.length || steps.length >= 1000) return null;
+    const results = steps.filter(step => step.runstate !== 'skipped').map(lastOutcome);
+    const label = results.includes('failed') ? 'job_result_error'
+        : results.length && results.every(result => result === 'ok') ? 'job_result_success' : 'job_status_unknown';
+    return {label, id: last.chainrunid, ts: last.ts};
+}
+
+// Share a history lookup across all visible members. A changed queue or active
+// run invalidates the snapshot immediately, even before the next log refresh.
+function pipelineHistory(shared, storage, chain, snapshot) {
+    const pending = [snapshot.currentRun, ...(snapshot.waitingRuns || [])]
+        .filter(Boolean).map(run => run.chainrunid);
+    const key = JSON.stringify([storage, chain]);
+    const signature = JSON.stringify(pending);
+    let entry = shared.histories.get(key);
+    if (!entry || entry.signature !== signature || Date.now() >= entry.expires) {
+        const history = createHistoryLoader({...shared.context, storage, text});
+        entry = {signature, expires: Date.now() + 30000,
+            result: previousRun(history, chain, pending).catch(() => null)};
+        shared.histories.set(key, entry);
+    }
+    return entry.result;
+}
+
+function renderPipelines(host, pipelines, storage, shared) {
+    host.replaceChildren();
+    for (const {pipeline, snapshot} of pipelines) {
+        const current = snapshot?.currentRun;
+        const waiting = snapshot?.waitingRuns?.length || 0;
+        const heading = node('div', 'uk-text-bold uk-margin-small-top', 'Pipeline: ' + (pipeline.name || '#' + pipeline.id));
+        if (current) {
+            heading.append(' - ' + text('job_status_running'));
+            heading.title = current.chainrunid;
+        }
+        if (waiting) heading.append(' - ' + text('job_status_waiting') + ' (' + waiting + ')');
+        const result = node('span', '', text(snapshot ? 'job_effect_loading' : 'job_status_unknown'));
+        host.append(heading, text('object_jobs_last_run') + ': ', result);
+        if (!snapshot) continue;
+        pipelineHistory(shared, storage, pipeline.id, snapshot).then(run => {
+            result.textContent = text(run?.label || 'job_status_unknown');
+            if (run?.id) {
+                result.title = run.id;
+                const time = dateLabel(run.ts);
+                if (time) result.after(' (' + time + ')');
+                result.className = 'uk-badge ' + (run.label === 'job_result_error' ? 'uk-label-danger'
+                    : run.label === 'job_result_success' ? 'uk-label-success' : 'uk-background-muted uk-text-emphasis');
+            }
+        });
+    }
 }
 
 function mountCard(row, record, link, object, storage, section, shared) {
@@ -105,13 +168,20 @@ function mountCard(row, record, link, object, storage, section, shared) {
     name.before(toggle);
     name.className = 'uk-text-bold';
     name.textContent = record.name || '#' + record.id;
-    name.after(node('div', 'uk-text-meta', [record.action, storage].filter(Boolean).join(' · ')));
+    const metadata = node('div', 'uk-text-meta');
+    if (record.action) metadata.append(translated('span', 'object_jobs_action'), ': ', record.action);
+    if (shared.context.storages.length > 1) {
+        const source = node('div');
+        source.append(translated('span', 'object_jobs_storage'), ': ', storage);
+        metadata.append(source);
+    }
+    name.after(metadata);
     const effects = row.querySelector('[attrname="job_effects"]');
     function renderEffects() {
         effects.replaceChildren();
         for (const effect of link.effects) {
             const icon = badge(effect);
-            if (link.effects.length > 1) icon.append(' · ' + effect.collection);
+            if (link.effects.length > 1) icon.append(': ' + effect.collection);
             effects.append(icon);
         }
     }
@@ -125,13 +195,31 @@ function mountCard(row, record, link, object, storage, section, shared) {
     time.dataset.jobTime = '';
     const when = row.insertCell();
     when.append(translated('span', 'job_history_time', 'uk-text-meta uk-margin-small-right'), time);
+    const pipelines = node('div');
+    let memberships = [];
+    row.updatePipelines = values => {
+        memberships = values;
+        renderPipelines(pipelines, values, storage, shared);
+    };
+    shared.translate.add(() => row.updatePipelines(memberships));
+    when.append(pipelines);
     const database = row.insertCell();
     database.className = 'job-database';
     const collections = new Set(link.effects.map(effect => effect.collection));
     for (const collection of collections) {
         const details = node('details');
         const summary = node('summary', 'uk-text-bold');
-        summary.append(chevron(), collection);
+        const latest = node('time');
+        const info = node('span', 'uk-text-meta uk-margin-left');
+        info.append(translated('span', 'object_jobs_latest'), ': ', latest);
+        info.hidden = true;
+        summary.append(chevron(), collection, info);
+        let timestamp;
+        const renderTime = () => {
+            latest.textContent = dateLabel(timestamp);
+            info.hidden = !latest.textContent;
+        };
+        shared.translate.add(renderTime);
         const host = node('div', 'uk-overflow-auto');
         const loading = node('span');
         loading.setAttribute('uk-spinner', 'ratio: 0.6');
@@ -146,10 +234,13 @@ function mountCard(row, record, link, object, storage, section, shared) {
             pending = true;
             try {
                 refresh ??= await mountTable(host, collection, object.id, shared);
-                await refresh();
+                timestamp = await refresh();
+                renderTime();
                 host.hidden = false;
                 error.hidden = true;
             } catch {
+                timestamp = null;
+                renderTime();
                 host.hidden = true;
                 error.hidden = false;
             } finally {
@@ -222,7 +313,7 @@ export async function createObjectJobs(container, {objectId} = {}) {
         return;
     }
     const sections = [];
-    const shared = {context, definitions: new Map(), translate: new Set(), request};
+    const shared = {context, histories: new Map(), definitions: new Map(), translate: new Set(), request};
     const pending = new Map();
     function request(key, load) {
         if (!pending.has(key)) pending.set(key, load().finally(() => pending.delete(key)));
@@ -234,6 +325,27 @@ export async function createObjectJobs(container, {objectId} = {}) {
     if (result.ambiguous) container.append(translated('p', 'job_effect_shared', 'uk-alert-warning'));
     if (!result.groups.length && !result.partial && !result.ambiguous)
         container.append(translated('p', 'object_jobs_empty', 'uk-text-muted'));
+    const filter = node('select', 'uk-select uk-width-medium');
+    const empty = translated('p', 'object_jobs_no_match', 'uk-text-muted');
+    empty.hidden = true;
+    for (const kind of ['all', 'read', 'write', 'failed']) {
+        const option = translated('option', 'object_jobs_' + kind);
+        option.value = kind;
+        filter.append(option);
+    }
+    function applyFilter() {
+        for (const section of sections) {
+            section.hidden = filter.value !== 'all' && !section.filters.has(filter.value);
+        }
+        empty.hidden = sections.some(section => !section.hidden);
+    }
+    filter.addEventListener('change', applyFilter);
+    if (result.groups.length && objectId == null) {
+        const label = translated('label', 'object_jobs_filter', 'uk-margin-small-right');
+        filter.id = container.id + '_filter';
+        label.htmlFor = filter.id;
+        container.append(label, filter, empty);
+    }
     for (const {object, jobs} of result.groups) {
         const section = node('details', 'object-jobs uk-card uk-card-default uk-card-small uk-margin');
         section.id = container.id + '_object_' + object.id;
@@ -245,10 +357,19 @@ export async function createObjectJobs(container, {objectId} = {}) {
         const counter = node('span', 'uk-badge uk-margin-small-left', count);
         const failed = new Set();
         section.jobs = jobs;
+        section.filters = new Set();
+        for (const links of jobs.values()) {
+            for (const link of links.values()) {
+                for (const effect of link.effects) section.filters.add(effect.kind);
+            }
+        }
         section.setOutcome = (storage, id, log) => {
             const key = storage + ':' + id;
             if (lastOutcome(log) === 'failed') failed.add(key);
             else failed.delete(key);
+            if (failed.size) section.filters.add('failed');
+            else section.filters.delete('failed');
+            if (filter.value === 'failed') applyFilter();
             counter.classList.toggle('object-jobs-failed', failed.size > 0);
         };
         summary.append(chevron(), node('span', 'uk-text-bold', object.name || '#' + object.id), counter);
@@ -279,12 +400,12 @@ export async function createObjectJobs(container, {objectId} = {}) {
                             latest: (id, load) => request('log:' + storage + ':' + id, load),
                             mount: (row, record) => mountCard(row, record, links.get(String(record.id)),
                                 object, storage, section, shared),
-                            update(row, info) {
+                            update(row, info, pipelines) {
+                                row.updatePipelines?.(pipelines);
                                 if (info?.log) section.setOutcome(storage, row.swac_dataset.id, info.log);
                                 const time = row.querySelector('[data-job-time]');
                                 if (!time) return;
-                                const date = new Date(info?.log?.ts ?? NaN);
-                                const value = Number.isFinite(+date) ? date.toLocaleString(window.swac.lang.activeLang) : '—';
+                                const value = dateLabel(info?.log?.ts) || '-';
                                 if (time.textContent !== value) time.textContent = value;
                             }
                         }
