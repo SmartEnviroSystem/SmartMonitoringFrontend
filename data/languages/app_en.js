@@ -25,7 +25,6 @@ var app_en = {
     menu_data_analysis_heatmap: 'Heatmap',
     menu_data_analysis_samplingrate: 'Sampling rate',
     menu_data_analysis_availability: 'Data availability',
-    samplingrate_show: 'Show',
     menu_data_analysis_list: 'Analysis List',
     menu_data_analysis_compare: 'Data Comparison',
     menu_data_pipelines: 'Data Pipelines',
