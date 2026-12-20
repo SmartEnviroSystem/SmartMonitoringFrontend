@@ -243,10 +243,55 @@ function toggleDevice(event) {
     renderAvailability();
 }
 
+// SmartDataLyser materialises timestamps before computing coverage. Keep only
+// one query in flight, even when the user changes periods while a year loads.
+let pendingOverview = Promise.resolve();
+async function loadPeriod(selection, series, requestNo, originKey) {
+    const current = () => requestNo === availabilityState.requestNo;
+    const query = period => {
+        const response = pendingOverview.then(() => current() ? requestOverview(period, series, false, {smartdataurl: sources()[originKey]}) : null);
+        pendingOverview = response.catch(() => {});
+        return response;
+    };
+    if (selection.unit !== 'year' || originKey !== 'helios')
+        return query(selection);
+
+    const result = {start: selection.from, end: selection.to, bucket: 'month', buckets: [],
+        rows: series.map(({id, name}) => ({id, name, coverage: []}))};
+    const year = selection.from.slice(0, 4);
+    const boundary = month => year + '-' + String(month).padStart(2, '0') + '-01T00:00';
+    for (let month = 1; month <= 12 && current(); month++) {
+        const from = boundary(month);
+        const to = month === 12 ? selection.to : boundary(month + 1);
+        setStatus(getText('data_overview_running', 'Checking the devices ...') + ' ' + month + '/12', true);
+        const part = await query({...selection, from, to, unit: 'month'});
+        if (!current()) return null;
+        result.buckets.push(from);
+        for (const row of result.rows) {
+            const data = part?.rows?.find(item => String(item.id) === String(row.id));
+            if (!Array.isArray(data?.coverage) || data.error)
+                throw Error(row.name + ' · ' + from.slice(0, 7) + ' · ' + (data?.error || 'Invalid response'));
+            // Clip the backend lookback at month boundaries, joining continuous runs.
+            for (const span of data.coverage) {
+                const start = Math.max(Date.parse(from), Date.parse(span.from));
+                const end = Math.min(Date.parse(to), Date.parse(span.until));
+                if (!Number.isFinite(start + end)) throw Error(row.name + ' · Invalid interval');
+                if (start >= end) continue;
+                const previous = row.coverage.at(-1);
+                if (previous && previous.until >= start)
+                    previous.until = Math.max(previous.until, end);
+                else
+                    row.coverage.push({from: start, until: end});
+            }
+        }
+    }
+    return result;
+}
+
 async function createAvailability(event) {
     if (event)
         event.preventDefault();
-    let comp = document.getElementById(availabilityOptions.sourceId).swac_comp;
+    let comp = document.getElementById(availabilityOptions.sourceId)?.swac_comp;
     let selection = comp && comp.getSelection ? comp.getSelection() : null;
     if (!selection)
         return;
@@ -257,13 +302,31 @@ async function createAvailability(event) {
         // Only the timestamps are needed, the database groups them. With a measured value
         // selected only timestamps where it is not empty count.
         let built = await buildSeries(selection, false);
+        if (requestNo !== availabilityState.requestNo) return;
         let series = built.series;
         series.forEach(curSeries => curSeries.notnull = selection.attribute || null);
         if (series.length === 0) {
             setStatus(notCheckedText(built.notChecked));
             return;
         }
-        let result = await requestOverview(selection, series, false);
+        const selected = new Map(selection.sets.map(item => [item.id, item.set]));
+        let result;
+        for (const key of Object.keys(sources())) {
+            const group = series.filter(item => selected.get(item.id).originKey === key);
+            if (!group.length) continue;
+            const native = group.map(item => {
+                const device = selected.get(item.id);
+                return {...item, id: device.deviceId, collection: device.table,
+                    filter: 'oo_id,neoeq,' + device.deviceId};
+            });
+            const part = await loadPeriod(selection, native, requestNo, key);
+            if (requestNo !== availabilityState.requestNo) return;
+            if (!result) result = {...part, rows: []};
+            if (result.bucket !== part.bucket || String(result.buckets) !== String(part.buckets))
+                throw Error('Zeitachsen der Datenquellen stimmen nicht überein.');
+            for (const row of part.rows)
+                result.rows.push({...row, id: deviceKey(key, row.id)});
+        }
         if (requestNo !== availabilityState.requestNo)
             return;
         availabilityState.result = result;
@@ -274,6 +337,7 @@ async function createAvailability(event) {
         await renderAvailability();
         setStatus('');
     } catch (error) {
+        if (requestNo !== availabilityState.requestNo) return;
         setStatus(getText('data_overview_error', 'The overview could not be created') + ' - ' + errorText(error));
     }
 }
@@ -304,13 +368,56 @@ function openCell(event) {
         String(event.detail.set.id) === String(COMMON_ID) ? checkedDevices.has(String(device.id)) && !hidden.has(device.id)
             : String(device.id) === String(event.detail.set.id));
     const zoom = ['year', 'month', 'day'].includes(result.bucket) ? () => zoomIn(event) : null;
-    openMenu(devices, start, end, zoom);
+    openMenu(devices.map(d => ({...d, id:d.deviceId, data_collection:d.table})), start, end, zoom);
 }
+function sources() {
+    return window.swac.config.globalparams.availabilitySources;
+}
+
+// Local links keep their numeric IDs. Negate positive HELIOS IDs only inside the UI.
+function deviceKey(key, id) {
+    return key === 'helios' ? -Number(id) : Number(id);
+}
+
+async function deviceList(key) {
+    const base = sources()[key] + '/smartdata/';
+    const params = new URLSearchParams({storage:'smartmonitoring', filter:'data_collection,nis', order:'name,ASC',
+        includes:'id,name,data_collection,collection_media'});
+    const response = await fetch(base + 'records/tbl_observedobject?' + params, {signal:AbortSignal.timeout(20000)});
+    if (!response.ok) throw Error('HTTP ' + response.status);
+    const data = await response.json();
+    if (!Array.isArray(data.records) || data.errors?.length) throw Error(data.errors?.join(' ') || 'Invalid response');
+    return data.records.map(d => ({
+        ...d, originKey:key, deviceId:d.id, id:deviceKey(key, d.id), table:d.data_collection,
+        name:(key === 'helios' ? 'HELIOS' : 'Lokal') + ' · ' + d.name,
+        data_collection:base + 'collection/' + encodeURIComponent(d.data_collection) + '?storage=smartmonitoring'
+    }));
+}
+
+async function setupDevices() {
+    const keys = Object.keys(sources());
+    const results = await Promise.allSettled(keys.map(deviceList));
+    const devices = results.flatMap(r => r.status === 'fulfilled' ? r.value : []);
+    document.getElementById('availability_warning').textContent = results.map((r,i) =>
+        r.status === 'rejected' ? keys[i] + ' · ' + r.reason.message : '').filter(Boolean).join(' · ');
+    if (!devices.length) return;
+    const url = new URL(location.href);
+    if (url.searchParams.get('source') === 'helios') {
+        const ids = url.searchParams.get('oo_id');
+        if (ids) url.searchParams.set('oo_id', ids.split(',').map(id => /^\d+$/.test(id) ? deviceKey('helios', id) : id).join(','));
+        url.searchParams.delete('source');
+        history.replaceState(history.state, '', url);
+    }
+    runWhenPreselected(availabilityOptions.sourceId, createAvailability);
+    await renderComponent(availabilityOptions.sourceId, document.getElementById('availability_controls'),
+        'Dataselect', devices, {...window.availability_source_options, urlParam:'oo_id'});
+}
+
 function initialise() {
+    document.addEventListener('swac_components_complete', () => setupDevices().catch(e => setStatus(errorText(e))), {once:true});
     document.querySelector('#availability_form').addEventListener('submit', createAvailability);
     document.addEventListener('swac_' + availabilityOptions.gridId + '_heatmap_cell_clicked', openCell);
     document.addEventListener('swac_' + availabilityOptions.gridId + '_heatmap_row_toggled', toggleDevice);
-    runWhenPreselected(availabilityOptions.sourceId, createAvailability);
 }
 
 initialise();
