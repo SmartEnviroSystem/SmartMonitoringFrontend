@@ -40,7 +40,8 @@
                 <p class="uk-article-meta" swac_lang="data_availability_desc">Shows when the selected devices have values and when all of them have values at the same time. A click on a cell shows it in more detail.</p>
 
                 <form id="availability_form" class="uk-form-stacked" autocomplete="off">
-                    <div id="availability_source" swa="Dataselect FROM tbl_observedobject WHERE filter=data_collection,nis AND order=name,ASC" required></div>
+                    <div id="availability_controls"></div>
+                    <div id="availability_warning" class="uk-text-warning" role="status"></div>
                     <button type="submit" class="uk-button uk-button-primary uk-margin-top" swac_lang="data_availability_execute">Show availability</button>
                 </form>
 
