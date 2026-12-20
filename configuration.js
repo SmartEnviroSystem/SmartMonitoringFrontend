@@ -9,6 +9,9 @@ var SmartMonitoring = {
     version: '3.0 dev'
 };
 
+var heliosUrl = 'https://scl.hsbi.de/SmartDataHELIOS';
+var useHelios = new URLSearchParams(window.location.search).get('source') === 'helios';
+var smartDataBase = useHelios ? heliosUrl : baseurl + '/SmartData';
 var SWAC_config = {
     lang: 'de',
     notifyDuration: 5000,
@@ -17,8 +20,9 @@ var SWAC_config = {
     debug: '',
     globalparams: {
         baseurl: baseurl,
-        smartdataurlnenc: baseurl + '/SmartData',
-        smartdataurl: encodeURIComponent(baseurl) + '%2FSmartData',
+        availabilitySources: {local: baseurl + '/SmartData', helios: heliosUrl},
+        smartdataurlnenc: smartDataBase,
+        smartdataurl: encodeURIComponent(smartDataBase),
         measurefreq: 10,
         data_collection: '[DATA_COLLECTION]'
     },
@@ -26,6 +30,21 @@ var SWAC_config = {
     startuptests: [
     ],
     datasources: [
+        ...(useHelios ? [{
+            // SWAC falls back to the requested HTTP method for missing interfaces.
+            // Only GET interfaces point to HELIOS. Keep writes and navigation local.
+            url: "[iface]/[fromName]?storage=smartmonitoring",
+            interfaces: {
+                get: ['GET', heliosUrl + '/smartdata/records'],
+                list: ['GET', heliosUrl + '/smartdata/records'],
+                defs: ['GET', heliosUrl + '/smartdata/collection'],
+                cdefs: ['POST', '/SmartData/smartdata/collection'],
+                create: ['POST', '/SmartData/smartdata/records'],
+                update: ['PUT', '/SmartData/smartdata/records'],
+                delete: ['DELETE', '/SmartData/smartdata/records']
+            },
+            exclude: ['getCollections', 'tbl_navigationroute']
+        }] : []),
         {
             url: "/SmartData/smartdata/[iface]/[fromName]?storage=smartmonitoring",
             interfaces: {
