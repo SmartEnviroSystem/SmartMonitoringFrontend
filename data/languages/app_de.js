@@ -121,7 +121,7 @@ var app_de = {
     data_charts_headline: 'Diagramme',
     data_charts_overview: 'Zeitverlauf',
     data_charts_filter_desc: 'Filter und Aggregation ver&auml;ndern die angezeigten Datenreihen.',
-    
+
     data_compare_title: 'Daten > Vergleich',
     data_compare_headline: 'Datenvergleich',
     data_compare_heatmap: 'Wärmekarte',
@@ -357,7 +357,7 @@ var app_de = {
     data_bucket_week: 'Kalenderwoche',
     data_bucket_month: 'Monat',
     data_bucket_year: 'Jahr',
-    
+
     data_pipelines_title: 'Daten > Pipelines',
     data_pipelines_desc: 'Datenpipelines erlauben das Anlegen und Kontrollieren von Datenfl&uuml;ssen. Es wird eine Datenquelle, eine verarbeitender Konten (z.B. ein Script) und eine Zieltabelle angegeben. Durch das Hinterlegen der Datenpipelines werden Experimente leichter dokumentiert und nachvollziehbar.',
     data_pipelines_new: 'Neue Datenpipeline anlegen',
@@ -410,10 +410,10 @@ var app_de = {
     object_dashboard_tosetup: 'Setup fortsetzen',
     object_dashboard_showcases_title: 'Showcases',
     object_dashboard_showcases_desc: 'Hier sehen Sie einige Beispiele, wie Sie Daten mit SmartMonitoring darstellen k&ouml;nnen.',
-    
+
     object_map_title: 'Objekt > Karte',
     object_scheme_title: 'Objekt > Schema',
-    
+
     object_metadata_title: 'Objekt > Metadaten',
     object_metadata_updaterate_manuel: 'Die Metadatan werden manuell aktualisiert.',
     object_metadata_updaterate_onlyadmin: 'Diese Metadaten können nur von einem Admin bearbeitet werden.',
@@ -464,7 +464,7 @@ var app_de = {
     'Number of missing': 'Anzahl Fehlender',
 
     about_help_title: '&Uuml;ber > Hilfe',
-    
+
     
     admin_functions_title: 'Administration > Funktionen verwalten',
     adm_functions: 'Funktionen',
@@ -741,5 +741,9 @@ var app_de = {
     
     
     total_km: "Gesamtkilometer",
+    samplingrate_description: 'Zeigt die Messabstände der einzelnen Zeitmessungen an.',
+    samplingrate_description_1: 'Die Anzeige zeigt die Messabstände in Sekunden an.',
+    samplingrate_information: 'Je höher oder tiefer ein Punkt vom voherigem Messpunkt entfernt ist, desto weiter oder näher ist dieser vom voherigem entfernt.',
+    samplingrate_information_1: 'Mehrere Punkte in einer Linie deuten auf eine gleichmäßige Messung hin, die in gleichen Abständen erfolgt ist.'
 };
 export default app_de;
