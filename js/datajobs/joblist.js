@@ -270,6 +270,9 @@ export async function createJobList(container, {
         text, resultState, resultLabel, lastOutcome,
         resultMessage: log => resultMessage(log, text),
         names: id => rows().map(jobOf).find(job => String(job.id) === String(id))?.name || '#' + id,
+        pipelineEdges: pipeline => allEdges.filter(edge => String(edge.chainid) === String(pipeline.id)),
+        isRunning: (pipeline, chainrunid) => !!chainrunid
+            && pipelineStates.get(String(pipeline.id))?.currentRun?.chainrunid === chainrunid,
         ...historyLoader
     });
     window[list.id + '_options'] = {
@@ -294,7 +297,6 @@ export async function createJobList(container, {
                     {
                         id: container.id + '_show', icon: 'job-history',
                         get title() { return text('job_show_histoy'); },
-                        visible: record => !record.pipeline,
                         onClick: show
                     },
                     {
@@ -514,21 +516,22 @@ export async function createJobList(container, {
         view.getPlugin('TableHierarchy').swac_comp.setRelations(relations);
     }
     function mountPipelineRow(row, record) {
-        const {desc} = record.pipeline;
         const link = row.querySelector('a');
         const description = row.querySelector('[data-job-description]');
         row.classList.add('job-pipeline');
         row.querySelector('[data-job-pipeline]').hidden = false;
         link.replaceWith(...link.childNodes);
         description.hidden = false;
-        description.textContent = desc || text('job_pipeline_no_description');
-        if (!desc) {
-            description.classList.add('job-pipeline-no-description');
-            description.setAttribute('swac_lang', 'job_pipeline_no_description');
-        }
+        fillDescription(description, record.pipeline);
         row.querySelector('[attrname="job_effects"]').textContent = '';
         row.querySelector('[attrname="job_last_duration"]').textContent = '';
         pipelineViews.push({row, record});
+    }
+    function fillDescription(element, {desc}) {
+        element.textContent = desc || text('job_pipeline_no_description');
+        element.classList.toggle('job-pipeline-no-description', !desc);
+        if (desc) element.removeAttribute('swac_lang');
+        else element.setAttribute('swac_lang', 'job_pipeline_no_description');
     }
     function loadPipelineRun(pipeline) {
         const id = String(pipeline.id);
@@ -555,7 +558,11 @@ export async function createJobList(container, {
         badge(row.querySelector('[attrname="job_last_result"]'), label === 'job_result_error' ? {label, tone: 'danger'}
             : label === 'job_result_success' ? {label, tone: 'success'}
                 : {label: 'job_result_unknown', tone: 'neutral'}, failure);
-        for (const [action, key] of [['startPipeline', 'job_start_pipeline'], ['stopPipeline', 'job_stop_pipeline']]) {
+        for (const [action, key] of [
+            ['show', 'job_show_pipeline_history'],
+            ['startPipeline', 'job_start_pipeline'],
+            ['stopPipeline', 'job_stop_pipeline']
+        ]) {
             const button = row.querySelector(`button[id^="${CSS.escape(container.id + '_' + action + '_')}"]`);
             const title = text(key);
             update(button, 'title', title);
@@ -710,6 +717,16 @@ export async function createJobList(container, {
         }
     }
     function show(record) {
+        const title = modal.querySelector('.uk-modal-title');
+        const key = record.pipeline ? 'job_pipeline_history_title' : 'job_history_title';
+        title.setAttribute('swac_lang', key);
+        title.textContent = text(key);
+        const about = modal.querySelector('[data-joblist="history-pipeline"]');
+        about.hidden = !record.pipeline;
+        if (record.pipeline) {
+            about.firstElementChild.textContent = record.name;
+            fillDescription(about.lastElementChild, record.pipeline);
+        }
         showHistory(record);
         UIkit.modal(modal).show();
     }
@@ -791,5 +808,6 @@ async function loadJobRelations(view, {collection, storage}) {
     });
     return source.getSets()
         .filter(link => link && (link.active === true || link.active === 'true' || link.active === 1))
-        .map(link => ({parentId: link.pre_job_id, childId: link.post_job_id, chainid: link.chainid}));
+        .map(link => ({parentId: link.pre_job_id, childId: link.post_job_id, chainid: link.chainid,
+            onError: link.runon === 'error' || link.checkkey === 'state' && ['failed', 'error', 'timeout'].includes(link.checkvalue)}));
 }

@@ -57,6 +57,33 @@
     font-style: italic;
 }
 
+/* Jobs are lighter than the results between and after them. */
+.job-path {
+    height: 22px;
+    padding: 0 9px;
+    font-size: .8125rem;
+}
+
+.job-path-ok {
+    background-color: #dcf7ec;
+    color: #187a53 !important;
+}
+
+.job-path-failed {
+    background-color: #fde3e8;
+    color: #c22747 !important;
+}
+
+.job-path-recovery {
+    background-color: #feeddc;
+    color: #a3560f !important;
+}
+
+.job-path-unused {
+    background-color: #f5f5f5;
+    color: #aaa !important;
+}
+
 /* Room for three buttons, so the columns keep their width when actions change. */
 @media (min-width: 960px) {
     [data-joblist="list"]:not(.job-cards) td.swac_tableactions_cell {

@@ -1,5 +1,6 @@
 /** History groups actual executions, independently of today's chain configuration. */
-export function createJobHistory(host, {loadLogs, replay, text, names, resultState, resultLabel, resultMessage, lastOutcome}) {
+export function createJobHistory(host, {loadLogs, replay, text, names, resultState, resultLabel, resultMessage, lastOutcome,
+    pipelineEdges = () => [], isRunning = () => false}) {
     let generation = 0;
     const node = (tag, content, className) => {
         const element = document.createElement(tag);
@@ -78,6 +79,103 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
         logs.map(log => [log.step, names(log.datajob_id), log.ts, status(log), formatDuration(log.durationms),
             resultMessage(log) || '-', snapshot(log)]));
 
+    const analyse = (group, pipeline, logs) => {
+        const runs = [...group].sort(byStep);
+        const edges = pipelineEdges(pipeline);
+        const {levels, latest, onlyOnError} = runLevels(runs, edges);
+        const origin = runs.find(log => log.replayofrunid)?.replayofrunid;
+        const active = isRunning(pipeline, runs[0].chainrunid);
+        const done = latest.filter(log => resultState(log) !== 'skipped');
+        const failed = done.filter(log => lastOutcome(log) === 'failed');
+        // Only the values of the last result column, so an active run has no result yet.
+        const last = active ? null : failed.at(-1)
+            ?? (done.every(log => lastOutcome(log) === 'ok') ? done.at(-1) : null);
+        const missing = levels.flatMap(level => [...level]).filter(([id, log]) =>
+            (!log || resultState(log) === 'skipped') && !onlyOnError.has(id)).map(([id]) => id);
+        const branched = failed.filter(log => errorPathStarts(log, done, edges).length);
+        const starts = branched.flatMap(log => errorPathStarts(log, done, edges));
+        return {runs, missing, origin, branched,
+            errorPath: done.filter(log => starts.some(start => log === start || follows(log, start, runs))),
+            levels: levels.map(level => [...level].filter(([, log]) => log && resultState(log) !== 'skipped'))
+                .filter(level => level.length),
+            source: origin && logs.find(log => log.runid === origin),
+            partial: !origin && Number(runs[0].step ?? 0) > 0, active, done, failed, last};
+    };
+    // One line per run: start or replay, the jobs in their order, the outcome.
+    const path = run => {
+        const line = node('span');
+        line.append(node('span', run.origin ? text('job_path_replay') + ' ' + (run.source?.ts || run.origin)
+            : run.partial ? '…' : text('job_path_start'), 'uk-text-muted'));
+        // Long chains start with one entry for all successful jobs except the last of them.
+        const open = run.levels.findIndex(level => level.some(([, log]) => lastOutcome(log) !== 'ok'));
+        const lead = run.levels.length > 4 ? (open < 0 ? run.levels.length : open) - 1 : 0;
+        const collapsed = lead > 1 ? run.levels.slice(0, lead).flat().map(([id]) => id) : [];
+        const summarize = (ids, key, state) => {
+            const single = ids.length === 1;
+            const jobs = node('span', single ? names(ids[0]) : '…', 'uk-badge job-path job-path-' + state);
+            jobs.title = single ? text('job_path_not_run')
+                : text(key).replace('{count}', ids.length) + ': ' + ids.map(names).join(', ');
+            if (!single) jobs.setAttribute('aria-label', jobs.title);
+            line.append(' → ', jobs);
+        };
+        if (collapsed.length) summarize(collapsed, 'job_path_successful', 'ok');
+        for (const level of run.levels.slice(collapsed.length ? lead : 0)) {
+            line.append(' → ');
+            level.forEach(([id, log], index) => {
+                const outcome = lastOutcome(log);
+                const onErrorPath = run.errorPath.includes(log);
+                const job = node('span', names(id), 'uk-badge job-path job-path-' + (outcome === 'ok' && onErrorPath ? 'recovery'
+                    : outcome === 'ok' || outcome === 'failed' ? outcome : 'unused'));
+                job.title = (onErrorPath ? text('job_path_error_path') + ': ' : '') + status(log).textContent;
+                if (index) line.append(' / ');
+                line.append(job);
+            });
+            const branch = run.branched.find(failed => level.some(([, log]) => log === failed));
+            if (branch) line.append(' → ', status(branch));
+        }
+        // The result already stands where the error path begins.
+        if (run.last && run.branched.length) return line;
+        if (run.missing.length && !run.branched.length)
+            summarize(run.missing, run.active ? 'job_path_pending' : 'job_path_skipped', 'unused');
+        line.append(' → ', run.last ? status(run.last)
+            : node('span', text('job_result_unknown'), 'uk-badge uk-background-muted uk-text-emphasis'));
+        return line;
+    };
+    const describe = (run, pipeline) => {
+        const quote = ids => [...new Set(ids.map(String))].map(id => '"' + names(id) + '"').join(', ');
+        const jobs = logs => quote(logs.map(log => log.datajob_id));
+        const say = (key, job = '') => text('job_run_text_' + key).replace('{job}', () => job)
+            .replace('{run}', () => run.source?.ts || run.origin);
+        const [first] = run.failed;
+        const sentences = [];
+        if (run.origin) sentences.push(say('replay', jobs(run.runs.slice(0, 1))));
+        else if (!run.partial) sentences.push(say('start'));
+        if (run.active) sentences.push(say('active'));
+        else if (!run.done.length) sentences.push(say('none'));
+        else if (!run.last) sentences.push(say('unknown'));
+        else if (!first) sentences.push(run.missing.length ? say('incomplete', quote(run.missing)) : say('success'));
+        else {
+            const cause = resultLabel(first).replace('job_result_', '');
+            const after = run.done.filter(log => follows(log, first, run.runs));
+            const again = after.filter(log => run.failed.includes(log));
+            const parallel = run.failed.filter(log => log !== first && !after.includes(log));
+            sentences.push(say(cause + (after.length ? '_continued' : ''), jobs([first])));
+            if (parallel.length) sentences.push(say('parallel', jobs(parallel)));
+            if (after.length) {
+                sentences.push(say(run.branched.includes(first) ? 'error_path' : 'continued', jobs(after)),
+                    again.length ? say('after_failed', jobs(again)) : say('after_success'));
+            }
+            if (run.missing.length) sentences.push(say('missing', quote(run.missing)));
+        }
+        const ids = [['job_history_run_id', run.runs[0].chainrunid], ['job_history_pipeline_id', pipeline.id]];
+        if (run.origin) ids.push(['job_history_replay_origin', run.source?.chainrunid || run.origin]);
+        const result = document.createDocumentFragment();
+        result.append(node('p', sentences.join(' '), 'uk-margin-small'),
+            node('p', ids.map(([key, id]) => text(key) + ': ' + (id ?? text('job_history_not_recorded'))).join(' · '),
+                'uk-text-meta uk-margin-small'));
+        return result;
+    };
+
     async function preview(chainrunid, button, target) {
         button.disabled = true;
         target.replaceChildren(info('job_history_loading'));
@@ -108,9 +206,12 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
         const current = ++generation;
         host.replaceChildren(info('job_history_loading'));
         try {
-            const logs = await loadLogs('datajob_id', record.id, 100);
+            const {pipeline} = record;
+            const logs = pipeline ? await loadLogs('chainid', pipeline.id, 100)
+                : await loadLogs('datajob_id', record.id, 100);
             if (current !== generation) return;
-            host.replaceChildren(info(logs.length ? 'job_history_limit' : 'job_history_empty'));
+            host.replaceChildren(info((pipeline ? 'job_pipeline_history_' : 'job_history_')
+                + (logs.length ? 'limit' : 'empty')));
             const groups = new Map();
             for (const log of logs) {
                 const key = log.chainrunid || 'legacy:' + log.id;
@@ -120,8 +221,12 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
             for (const group of groups.values()) {
                 const log = group[0];
                 const details = host.appendChild(node('details', null, 'uk-margin-small'));
-                details.appendChild(node('summary', (log.ts || '-') + ' - '
-                    + (log.chainrunid || text('job_history_legacy'))));
+                const run = log.chainrunid || text('job_history_legacy');
+                const summary = details.appendChild(node('summary', (log.ts || '-') + ' - ' + (pipeline ? '' : run)));
+                if (pipeline) {
+                    summary.title = run;
+                    summary.append(path(analyse(group, pipeline, logs)));
+                }
                 const content = details.appendChild(node('div'));
                 let loaded = false;
                 const loadRun = async () => {
@@ -131,9 +236,9 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
                     try {
                         const runs = log.chainrunid ? await loadLogs('chainrunid', log.chainrunid, 1000) : group;
                         if (current !== generation) return;
-                        runs.sort((a, b) => Number(a.step ?? 0) - Number(b.step ?? 0)
-                            || Date.parse(a.ts) - Date.parse(b.ts) || Number(a.id) - Number(b.id));
+                        runs.sort(byStep);
                         content.replaceChildren(runs.length ? renderLogs(runs) : info('job_history_empty'));
+                        if (pipeline && runs.length) content.prepend(describe(analyse(runs, pipeline, logs), pipeline));
                         if (runs.length >= 1000) content.appendChild(info('job_history_steps_limit'));
                         if (log.chainrunid) {
                             const button = content.appendChild(node('button', text('job_history_preview'), 'uk-button uk-button-default uk-button-small'));
@@ -147,7 +252,7 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
                     }
                 };
                 details.addEventListener('toggle', () => { if (details.open) loadRun(); });
-                if (group === groups.values().next().value) {
+                if (!pipeline && group === groups.values().next().value) {
                     details.open = true;
                     loadRun();
                 }
@@ -158,6 +263,51 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
         }
     };
     return show;
+}
+
+const byStep = (a, b) => Number(a.step ?? 0) - Number(b.step ?? 0)
+    || Date.parse(a.ts) - Date.parse(b.ts) || Number(a.id) - Number(b.id);
+
+/** Jobs per step: the latest attempt of each executed job, then the following jobs that never ran. */
+function runLevels(runs, edges) {
+    const levels = [];
+    const pending = [];
+    const put = (step, id, log) => {
+        (levels[step] ??= new Map()).set(id, log);
+        pending.push([id, step]);
+    };
+    for (const log of runs) put(Number(log.step ?? 0), String(log.datajob_id), log);
+    const latest = levels.flatMap(level => [...level.values()]);
+    const seen = new Set(pending.map(([id]) => id));
+    const onlyOnError = new Set();
+    edges = [...edges].sort((a, b) => !!a.onError - !!b.onError);
+    for (let index = 0; index < pending.length; index++) {
+        const [id, step] = pending[index];
+        for (const edge of edges) {
+            const child = String(edge.childId);
+            if (String(edge.parentId) !== id || seen.has(child)) continue;
+            seen.add(child);
+            if (edge.onError || onlyOnError.has(id)) onlyOnError.add(child);
+            put(step + 1, child, null);
+        }
+    }
+    return {levels: levels.filter(Boolean), latest, onlyOnError};
+}
+
+/** Jobs that ran because this one failed. */
+function errorPathStarts(failed, runs, edges) {
+    return runs.filter(log => log.parentrunid && log.parentrunid === failed.runid && edges.some(edge => edge.onError
+        && String(edge.parentId) === String(failed.datajob_id) && String(edge.childId) === String(log.datajob_id)));
+}
+
+function follows(log, ancestor, runs) {
+    const visited = new Set();
+    while (log?.parentrunid && !visited.has(log)) {
+        if (log.parentrunid === ancestor.runid) return true;
+        visited.add(log);
+        log = runs.find(run => run.runid === log.parentrunid);
+    }
+    return false;
 }
 
 export function formatDuration(value) {
@@ -216,8 +366,7 @@ export function createHistoryLoader({smartdataurl, apiBase, storage, collection,
                 const body = await replay(value);
                 if (!Array.isArray(body.plan?.runs)) throw new Error(text('job_history_invalid_response'));
                 return body.plan.runs.filter(log => log && String(log.chainrunid) === String(value))
-                    .sort((a, b) => Number(a.step ?? 0) - Number(b.step ?? 0)
-                        || Date.parse(a.ts) - Date.parse(b.ts) || Number(a.id) - Number(b.id)).slice(0, size);
+                    .sort(byStep).slice(0, size);
             }
             const base = smartdataurl.endsWith('/') ? smartdataurl : smartdataurl + '/';
             const url = new URL('smartdata/records/' + encodeURIComponent(collection + '_log'),
