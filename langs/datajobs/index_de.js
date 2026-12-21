@@ -61,7 +61,7 @@ export default {
     job_path_pending: "{count} noch offen",
     job_path_error_path: "Fehlerpfad",
     job_path_not_run: "Nicht gelaufen",
-    job_run_text_start: "Dieser Lauf wurde normal gestartet.",
+    job_run_text_start: "Dieser Lauf wurde manuell oder per Timer gestartet.",
     job_run_text_replay: "Dieser Lauf ist ein Replay aus dem Lauf {run} und startete bei {job}.",
     job_run_text_active: "Er ist noch nicht abgeschlossen.",
     job_run_text_none: "Es wurde kein Job ausgeführt.",
