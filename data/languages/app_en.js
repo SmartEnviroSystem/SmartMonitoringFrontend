@@ -429,9 +429,6 @@ var app_en = {
     object_dashboard_setuphead: 'Complete installation',
     object_dashboard_setuptext: 'Welcome. You have already copied the necessary files to your server. Only a few steps remain until SmartMonitoring is ready to manage your data clearly.',
     object_dashboard_tosetup: 'Continue setup',
-    object_dashboard_showcases_title: 'Showcases',
-    object_dashboard_showcases_desc: 'Here you can see examples of how you can display data with SmartMonitoring.',
-
     
 
     object_map_title: 'Object > Map',

@@ -9,6 +9,9 @@
     z-index: 1;
 }
 
+/**
+Should not removed like this. Simply leave SWAC debug mode
+**/
 body > .swac_version {
     display: none;
 }

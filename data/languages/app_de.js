@@ -417,9 +417,7 @@ var app_de = {
     object_dashboard_setuphead: 'Installation abschlie&szlig;en',
     object_dashboard_setuptext: 'Herzlich willkommen. Sie haben bereits die notwenigen Dateien auf ihren Server kopiert. Jetzt sind es nur noch ein paar Schritte bis SmartMonitoring bereit ist, ihre Daten f&uuml;r sie &uuml;bersichtlich zu verwalten.',
     object_dashboard_tosetup: 'Setup fortsetzen',
-    object_dashboard_showcases_title: 'Showcases',
-    object_dashboard_showcases_desc: 'Hier sehen Sie einige Beispiele, wie Sie Daten mit SmartMonitoring darstellen k&ouml;nnen.',
-    
+
     object_map_title: 'Objekt > Karte',
     object_scheme_title: 'Objekt > Schema',
     
