@@ -1,4 +1,5 @@
 import {instance, invalidateEffects, sessionKey, loadEffects, loadObjectTargets, readJSON, settings} from './effects.js';
+import {enabled} from './jobruntime.js';
 
 const icons = new Map([
     ['read', 'eye'],
@@ -34,6 +35,20 @@ function resource(effect) {
         return text(effect.resource || externalTypes.get(effect.kind) || 'resource');
     if (effect.resource) return text(effect.resource);
     return [effect.smartdataurl, effect.storage, effect.collection].map(part => part || '?').join(' / ');
+}
+
+// A missing value leaves the decision to the backend.
+export function reuseState(value) {
+    return value == null ? 'automatic' : enabled(value) ? 'allowed' : 'never';
+}
+
+export function paintReuse(icon, value) {
+    const state = reuseState(value);
+    const title = window.swac.lang.getTranslationForId('job_reuse_' + state);
+    if (icon.dataset.jobReuse !== state) icon.dataset.jobReuse = state;
+    if (icon.title === title) return;
+    icon.title = title;
+    icon.setAttribute('aria-label', title);
 }
 
 export function badge(effect, compact = false) {
@@ -144,14 +159,23 @@ export async function resolveObjects(job, context) {
     return links;
 }
 
-export function mountDetails(container, context, id) {
+export function mountDetails(container, context, id, reusable) {
     const section = element('section', '', 'uk-margin');
     const content = element('div', text('loading'), 'uk-overflow-auto');
     content.setAttribute('role', 'status');
     content.setAttribute('swac_lang', 'job_effect_loading');
     const title = element('h3', text('title'), 'uk-heading-divider');
     title.setAttribute('swac_lang', 'job_effect_title');
-    section.append(title, content);
+    const reuse = element('p');
+    const reuseIcon = element('span', '', 'job-reuse uk-margin-small-right');
+    reuseIcon.dataset.jobReuse = reuseState(reusable);
+    reuseIcon.setAttribute('uk-icon', 'icon: copy; ratio: 0.75');
+    reuseIcon.setAttribute('aria-hidden', 'true');
+    const reuseKey = 'job_reuse_' + reuseState(reusable);
+    const reuseText = element('span', window.swac.lang.getTranslationForId(reuseKey));
+    reuseText.setAttribute('swac_lang', reuseKey);
+    reuse.append(reuseIcon, reuseText);
+    section.append(reuse, title, content);
     container.after(section);
     const objectContext = {...settings(), headers: context.headers};
     observe(section, async () => {

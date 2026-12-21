@@ -1,5 +1,5 @@
 import {settings, loadObjectJobs} from './effects.js';
-import {mountList, observe, paintObjectEffects, text as effectText} from './effectview.js';
+import {mountList, observe, paintObjectEffects, paintReuse, text as effectText} from './effectview.js';
 import ViewHandler from '/SWAC/swac/ViewHandler.js';
 import {ensureJobViewAvailable} from './jobavailability.js';
 import {enabled, pipelineMembers, pipelinesForJob, normalizeJobStates} from './jobruntime.js';
@@ -504,6 +504,9 @@ export async function createJobList(container, {
             badge(row.querySelector('[attrname="job_status"]'), status,
                 active(info?.state) ? '' : resultMessage(info?.log, text));
             badge(row.querySelector('[attrname="job_last_result"]'), result, resultMessage(info?.log, text));
+            const reuse = row.querySelector('[data-job-reuse]');
+            update(reuse, 'hidden', result.label !== 'job_result_success');
+            paintReuse(reuse, row.swac_dataset.reusable);
             if (actionFailure) {
                 update(row.querySelector('[attrname="job_last_result"]'), 'textContent',
                     text('job_result_error') + ': ' + actionFailure);

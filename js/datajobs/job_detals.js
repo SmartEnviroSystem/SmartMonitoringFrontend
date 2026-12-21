@@ -15,14 +15,14 @@ document.addEventListener('swac_components_complete', async () => {
         const source = instance(context.smartdataurl) + '/smartdata/records/datajobs?storage=' + encodeURIComponent(storage);
         container.setAttribute('swa', storage === context.storage ? container.dataset.swa
             : 'Present FROM ' + source + ' WHERE filter=id,eq,' + id);
-        let readable = false;
+        let record;
         window.job_details_options = {
-            customAfterAddSet(set) { if (String(set.id) === id) readable = true; }
+            customAfterAddSet(set) { if (String(set.id) === id) record = set; }
         };
         await new ViewHandler().load(container);
-        if (readable && container.swac_comp) {
+        if (record && container.swac_comp) {
             const {mountDetails} = await import('./effectview.js');
-            mountDetails(container, {...context, storage, headers: container.swac_comp.options.fromHeaders}, id);
+            mountDetails(container, {...context, storage, headers: container.swac_comp.options.fromHeaders}, id, record.reusable);
         }
     } catch (error) {
         console.error('Job details could not be loaded.', error);

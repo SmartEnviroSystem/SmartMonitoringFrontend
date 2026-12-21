@@ -29,3 +29,21 @@
     background-color: #f8f8f8;
     color: #333 !important;
 }
+
+.job-reuse {
+    position: relative;
+}
+
+.job-reuse[data-job-reuse="automatic"] {
+    opacity: .4;
+}
+
+.job-reuse[data-job-reuse="never"]::after {
+    content: "";
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    top: 50%;
+    border-top: 1.5px solid currentColor;
+    transform: rotate(-45deg);
+}
