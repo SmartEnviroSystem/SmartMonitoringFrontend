@@ -56,3 +56,10 @@
     color: #bbb;
     font-style: italic;
 }
+
+/* Room for three buttons, so the columns keep their width when actions change. */
+@media (min-width: 960px) {
+    [data-joblist="list"]:not(.job-cards) td.swac_tableactions_cell {
+        min-width: calc(3 * (36px + 10px));
+    }
+}
