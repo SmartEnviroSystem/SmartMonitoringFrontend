@@ -1,7 +1,7 @@
-import joblist from '../datajobs/index_de.js';
+import objectJobs from './jobs_de.js';
 
 export default {
-    ...joblist,
+    ...objectJobs,
     job_effect_usage_loading: "Verwendung durch Jobs wird geladen …",
     job_effect_no_usage: "Keine Verwendungen ermittelt.",
 

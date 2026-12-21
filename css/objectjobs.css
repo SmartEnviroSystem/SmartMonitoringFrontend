@@ -112,3 +112,52 @@
 .job-cards > table > tbody > tr.job-collapsed > td:not(:first-child) {
     display: none;
 }
+
+.job-cards > table > tbody > .job-pipeline-heading {
+    display: block;
+    margin-top: 1rem;
+    border: 0;
+}
+
+.job-cards > table > tbody > tr.swac_repeatedForSet + .job-pipeline-heading {
+    border-top: 2px solid #666666;
+}
+
+.job-cards > table > tbody > .job-pipeline-heading > td {
+    display: block;
+}
+
+.job-cards .job-pipeline-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .25rem 1rem;
+    align-items: center;
+    background: #f8f8f8;
+    padding: .75rem 1rem;
+}
+
+.job-cards .job-pipeline-name {
+    color: #000;
+}
+
+.job-cards .job-pipeline-start:enabled svg {
+    color: #32d296;
+}
+
+.job-cards .job-pipeline-start:disabled {
+    opacity: .4;
+}
+
+.job-cards .job-pipeline-last {
+    grid-area: 1 / 2;
+}
+
+@media (max-width: 959px) {
+    .job-cards .job-pipeline-summary {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .job-cards .job-pipeline-last {
+        grid-area: auto;
+    }
+}

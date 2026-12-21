@@ -1,4 +1,4 @@
-import {settings, loadObjectJobs} from './effects.js';
+import {settings, loadObjectJobs, readJSON} from './effects.js';
 import {mountList, observe, paintObjectEffects, paintReuse, text as effectText} from './effectview.js';
 import ViewHandler from '/SWAC/swac/ViewHandler.js';
 import {ensureJobViewAvailable} from './jobavailability.js';
@@ -87,7 +87,7 @@ export async function createJobList(container, {
         fromWheres = {...fromWheres};
         delete fromWheres.storage;
     }
-    let effectsView;
+    let effectsView, updateCardPipelines;
     let pipelines = [];
     let pipelineStates = new Map();
     let standaloneStates = new Map();
@@ -196,9 +196,18 @@ export async function createJobList(container, {
     }
 
     const pipelineRowId = pipeline => 'pipeline-' + pipeline.id;
-    const startJob = pipeline => rows().map(jobOf).find(job => String(job.id) === String(pipeline.startjob_id));
+    const otherRoots = new Map();
+    const startJob = pipeline => otherRoots.get(String(pipeline.startjob_id))
+        ?? rows().map(jobOf).find(job => String(job.id) === String(pipeline.startjob_id));
+    function pipelineStart(pipeline) {
+        const record = {id: pipelineRowId(pipeline), pipeline};
+        return {
+            disabled: !canStartPipeline(record),
+            start: () => execute('startPipeline', record, canStartPipeline, pipeline.id)
+        };
+    }
     function rootPipeline(record) {
-        if (pipelineRows) return record.pipeline ?? null;
+        if (record.pipeline || pipelineRows) return record.pipeline ?? null;
         const pipeline = pipelineFor(record);
         return pipeline?.id != null && isPipelineRoot(record, pipeline) ? pipeline : null;
     }
@@ -215,7 +224,9 @@ export async function createJobList(container, {
         return !!rootPipeline(record) && showStart(record) && !showStopPipeline(record);
     }
     function canStartPipeline(record) {
-        return showStartPipeline(record) && !confirming.has(String(record.id)) && !chainActive(record) && !hasRunningDescendant(record);
+        const root = cards && record.pipeline ? startJob(record.pipeline) : record;
+        return !!root && showStartPipeline(record) && !confirming.has(String(root.id)) && !chainActive(record)
+            && !(cards && active(current(root)?.state)) && !hasRunningDescendant(root);
     }
     function showReplay(record) {
         const info = current(record);
@@ -348,6 +359,8 @@ export async function createJobList(container, {
     if (cards) {
         // Keep Present and TableActions, but let the object group its own rows.
         const plugins = window[list.id + '_options'].plugins;
+        const actions = plugins.get('TableActions');
+        actions.actions = actions.actions.filter(action => action.id !== container.id + '_startPipeline');
         for (const name of ['TableHierarchy', 'TableFilter', 'TableSort']) plugins.delete(name);
         list.classList.add('job-cards');
         list.querySelector('thead').hidden = true;
@@ -361,7 +374,28 @@ export async function createJobList(container, {
     if (pipelineRows) addPipelineRows();
     window.swac.lang.translateAll(container);
     if (cards) {
-        for (const row of rows()) cards.mount(row, jobOf(row));
+        const cardRows = rows();
+        for (const row of cardRows) cards.mount(row, jobOf(row));
+        updateCardPipelines = cards.group(cardRows, memberships, allEdges, pipelineStart);
+        // An object may only show downstream jobs. Check the actual start jobs
+        // in one request without adding unrelated cards to this view.
+        const missing = new Set(cardRows.flatMap(row => memberships(jobOf(row)))
+            .filter(pipeline => !startJob(pipeline)).map(pipeline => String(pipeline.startjob_id))
+            .filter(id => /^\d+$/.test(id)));
+        if (missing.size) {
+            const base = new URL(smartdataurl.replace(/\/?$/, '/'), location.href);
+            const url = new URL('smartdata/records/' + encodeURIComponent(collection), base);
+            url.search = new URLSearchParams({storage, includes: 'id,active', size: missing.size,
+                filter: 'id,in,' + [...missing].join(',')});
+            try {
+                const {records} = await readJSON(url, view.options.fromHeaders);
+                for (const job of records || []) {
+                    if (missing.has(String(job.id))) otherRoots.set(String(job.id), job);
+                }
+            } catch {
+                // Leave starts disabled when the root cannot be checked.
+            }
+        }
     } else if (linkedTable) {
         view.refreshJobEffects = () => {
             renderHeaders();
@@ -518,13 +552,12 @@ export async function createJobList(container, {
         const link = row.querySelector('a');
         const description = row.querySelector('[data-job-description]');
         row.classList.add('job-pipeline');
-        row.querySelector('[data-job-pipeline]').hidden = false;
         link.replaceWith(...link.childNodes);
-        description.hidden = false;
-        description.textContent = desc || text('job_pipeline_no_description');
-        if (!desc) {
-            description.classList.add('job-pipeline-no-description');
-            description.setAttribute('swac_lang', 'job_pipeline_no_description');
+        if (typeof desc === 'string' && desc.trim()) {
+            description.textContent = desc.trim();
+            description.hidden = false;
+        } else {
+            description.remove();
         }
         row.querySelector('[attrname="job_effects"]').textContent = '';
         row.querySelector('[attrname="job_last_duration"]').textContent = '';
@@ -580,11 +613,10 @@ export async function createJobList(container, {
         const {scrollX, scrollY} = window;
         renderHeaders();
         pipelineViews.forEach(renderPipelineRow);
+        updateCardPipelines?.(pipelineStates);
         for (const row of rows()) {
             const info = current(jobOf(row));
-            if (cards) cards.update(row, info, memberships(jobOf(row)).map(pipeline => ({
-                pipeline, snapshot: pipelineStates.get(String(pipeline.id))
-            })));
+            if (cards) cards.update(row, info);
             const waiting = !!waitingSingleJob(jobOf(row));
             for (const [action, key] of [
                 ['play', waiting ? 'job_start_waiting_title' : 'job_start'],

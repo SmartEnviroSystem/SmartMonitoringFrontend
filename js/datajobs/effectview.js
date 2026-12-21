@@ -169,7 +169,6 @@ export function mountDetails(container, context, id, reusable) {
     const reuse = element('p');
     const reuseIcon = element('span', '', 'job-reuse uk-margin-small-right');
     reuseIcon.dataset.jobReuse = reuseState(reusable);
-    reuseIcon.setAttribute('uk-icon', 'icon: copy; ratio: 0.75');
     reuseIcon.setAttribute('aria-hidden', 'true');
     const reuseKey = 'job_reuse_' + reuseState(reusable);
     const reuseText = element('span', window.swac.lang.getTranslationForId(reuseKey));

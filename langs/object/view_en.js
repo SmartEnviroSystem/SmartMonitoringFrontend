@@ -1,7 +1,7 @@
-import joblist from '../datajobs/index_en.js';
+import objectJobs from './jobs_en.js';
 
 export default {
-    ...joblist,
+    ...objectJobs,
     job_effect_usage_loading: "Loading job references …",
     job_effect_no_usage: "No jobs found using these collections.",
 

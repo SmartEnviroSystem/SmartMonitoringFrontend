@@ -34,6 +34,16 @@
     position: relative;
 }
 
+.job-reuse::before {
+    content: "";
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    vertical-align: middle;
+    background-color: currentColor;
+    mask: url("../files/icons/recycle.svg") center / contain no-repeat;
+}
+
 .job-reuse[data-job-reuse="automatic"] {
     opacity: .4;
 }
@@ -49,12 +59,8 @@
 }
 
 .job-pipeline [attrname="name"] {
-    font-weight: bold;
-}
-
-.job-pipeline-no-description {
-    color: #bbb;
-    font-style: italic;
+    font: inherit;
+    color: #000;
 }
 
 /* Room for three buttons, so the columns keep their width when actions change. */

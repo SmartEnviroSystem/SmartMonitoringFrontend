@@ -96,17 +96,45 @@ function dateLabel(value) {
 
 function renderPipelines(host, pipelines, storage, shared) {
     host.replaceChildren();
-    for (const {pipeline, snapshot} of pipelines) {
+    for (const {pipeline, snapshot, action} of pipelines) {
         const current = snapshot?.currentRun;
         const waiting = snapshot?.waitingRuns?.length || 0;
-        const heading = node('div', 'uk-text-bold uk-margin-small-top', 'Pipeline: ' + (pipeline.name || '#' + pipeline.id));
-        if (current) {
-            heading.append(' - ' + text('job_status_running'));
-            heading.title = current.chainrunid;
+        const panel = node('div', 'job-pipeline-summary uk-margin-small-top');
+        const heading = node('div', 'job-pipeline-name', 'Pipeline: ' + (pipeline.name || '#' + pipeline.id));
+        const play = node('button', 'uk-icon-button uk-margin-small-left job-pipeline-start');
+        play.type = 'button';
+        play.disabled = action.disabled;
+        play.title = text('job_start_pipeline');
+        play.setAttribute('aria-label', play.title + ' - ' + (pipeline.name || '#' + pipeline.id));
+        const icon = node('span');
+        icon.setAttribute('uk-icon', 'icon: play');
+        icon.setAttribute('aria-hidden', 'true');
+        play.append(icon);
+        play.addEventListener('click', action.start);
+        heading.append(play);
+        panel.append(heading);
+        if (typeof pipeline.desc === 'string' && pipeline.desc.trim())
+            panel.append(node('div', 'uk-text-meta', pipeline.desc.trim()));
+        if (current || snapshot?.state === 'running') {
+            const running = translated('span', 'job_status_running', 'uk-badge uk-label-warning uk-margin-small-left');
+            if (current?.chainrunid) running.title = current.chainrunid;
+            heading.append(running);
         }
-        if (waiting) heading.append(' - ' + text('job_status_waiting') + ' (' + waiting + ')');
+        if (waiting || snapshot?.state === 'waiting') {
+            const queued = node('span', 'uk-badge uk-label-warning uk-margin-small-left', text('job_status_waiting'));
+            if (waiting) queued.append(' (' + waiting + ')');
+            heading.append(queued);
+        }
+        if (!current && !waiting && snapshot?.state === 'idle')
+            heading.append(translated('span', 'job_pipeline_idle',
+                'uk-badge uk-background-muted uk-text-emphasis uk-margin-small-left'));
         const result = node('span', '', text(snapshot ? 'job_effect_loading' : 'job_status_unknown'));
-        host.append(heading, text('object_jobs_last_run') + ': ', result);
+        const last = node('div', 'job-pipeline-last');
+        const label = text('object_jobs_last_run') || text('job_column_last_result');
+        if (label) last.append(node('span', 'uk-text-meta', label + ': '));
+        last.append(result);
+        panel.append(last);
+        host.append(panel);
         if (!snapshot) continue;
         pipelineHistory(shared, storage, pipeline.id, snapshot).then(run => {
             result.textContent = text(run?.label || 'job_status_unknown');
@@ -119,6 +147,55 @@ function renderPipelines(host, pipelines, storage, shared) {
             }
         });
     }
+}
+
+// Keep one card (and one table preview) per job. Jobs shared by several
+// pipelines get a common heading listing exactly those pipelines.
+function groupCards(rows, memberships, edges, storage, shared, pipelineStart) {
+    const groups = new Map();
+    for (const row of rows) {
+        const pipelines = memberships(row.swac_dataset);
+        if (!pipelines.length) continue;
+        const key = JSON.stringify(pipelines.map(pipeline => pipeline.id));
+        if (!groups.has(key)) groups.set(key, {pipelines, cards: []});
+        groups.get(key).cards.push(row);
+    }
+    const headings = [];
+    for (const {pipelines, cards} of groups.values()) {
+        const body = cards[0].parentNode;
+        const header = node('tr', 'job-pipeline-heading');
+        const cell = header.insertCell();
+        cell.colSpan = cards[0].cells.length;
+        body.append(header);
+        headings.push({cell, pipelines});
+
+        // Follow the chain through intermediate jobs even if they use other objects.
+        const first = pipelines[0];
+        const order = new Set([String(first.startjob_id)]);
+        const chain = edges.filter(edge => String(edge.chainid) === String(first.id));
+        for (const id of order) {
+            for (const edge of chain) {
+                if (String(edge.parentId) === id) order.add(String(edge.childId));
+            }
+        }
+        const rank = new Map([...order].map((id, index) => [id, index]));
+        const position = row => rank.get(String(row.swac_dataset.id)) ?? order.size;
+        cards.sort((a, b) => position(a) - position(b));
+        body.append(...cards);
+    }
+    let states = new Map();
+    function paint() {
+        for (const {cell, pipelines} of headings) {
+            renderPipelines(cell, pipelines.map(pipeline => ({
+                pipeline, snapshot: states.get(String(pipeline.id)), action: pipelineStart(pipeline)
+            })), storage, shared);
+        }
+    }
+    shared.translate.add(paint);
+    return snapshots => {
+        states = snapshots;
+        paint();
+    };
 }
 
 function mountCard(row, record, link, object, storage, section, shared) {
@@ -165,14 +242,6 @@ function mountCard(row, record, link, object, storage, section, shared) {
     time.dataset.jobTime = '';
     const when = row.insertCell();
     when.append(translated('span', 'job_history_time', 'uk-text-meta uk-margin-small-right'), time);
-    const pipelines = node('div');
-    let memberships = [];
-    row.updatePipelines = values => {
-        memberships = values;
-        renderPipelines(pipelines, values, storage, shared);
-    };
-    shared.translate.add(() => row.updatePipelines(memberships));
-    when.append(pipelines);
     const database = row.insertCell();
     database.className = 'job-database';
     const collections = new Set(link.effects.map(effect => effect.collection));
@@ -317,41 +386,47 @@ export async function createObjectJobs(container, {objectId} = {}) {
         container.append(label, filter, empty);
     }
     for (const {object, jobs} of result.groups) {
-        const section = node('details', 'object-jobs uk-card uk-card-default uk-card-small uk-margin');
+        const standalone = objectId != null;
+        const section = standalone ? node('div', 'object-jobs')
+            : node('details', 'object-jobs uk-card uk-card-default uk-card-small uk-margin');
         section.id = container.id + '_object_' + object.id;
         section.tables = [];
         section.views = [];
         sections.push(section);
-        const count = [...jobs.values()].reduce((sum, map) => sum + map.size, 0);
-        const summary = node('summary', 'uk-card-header');
-        const counter = node('span', 'uk-badge uk-margin-small-left', count);
-        const failed = new Set();
-        section.jobs = jobs;
-        section.filters = new Set();
-        for (const links of jobs.values()) {
-            for (const link of links.values()) {
-                for (const effect of link.effects) section.filters.add(effect.kind);
+        const body = standalone ? section : node('div', 'uk-card-body');
+        if (standalone) {
+            section.open = true;
+        } else {
+            const count = [...jobs.values()].reduce((sum, map) => sum + map.size, 0);
+            const summary = node('summary', 'uk-card-header');
+            const counter = node('span', 'uk-badge uk-margin-small-left', count);
+            const failed = new Set();
+            section.jobs = jobs;
+            section.filters = new Set();
+            for (const links of jobs.values()) {
+                for (const link of links.values()) {
+                    for (const effect of link.effects) section.filters.add(effect.kind);
+                }
             }
+            section.setOutcome = (storage, id, log) => {
+                const key = storage + ':' + id;
+                if (lastOutcome(log) === 'failed') failed.add(key);
+                else failed.delete(key);
+                if (failed.size) section.filters.add('failed');
+                else section.filters.delete('failed');
+                if (filter.value === 'failed') applyFilter();
+                counter.classList.toggle('object-jobs-failed', failed.size > 0);
+            };
+            summary.append(chevron(), node('span', 'uk-text-bold', object.name || '#' + object.id), counter);
+            const detail = translated('a', 'object_jobs_details', 'uk-link-text');
+            detail.href = window.swac.config.app_root + '/sites/object/view.html?' + new URLSearchParams({oo_id: object.id,
+                ...(object.data_collection ? {data_collection: object.data_collection} : {})});
+            summary.append(detail);
+            section.append(summary, body);
         }
-        section.setOutcome = (storage, id, log) => {
-            const key = storage + ':' + id;
-            if (lastOutcome(log) === 'failed') failed.add(key);
-            else failed.delete(key);
-            if (failed.size) section.filters.add('failed');
-            else section.filters.delete('failed');
-            if (filter.value === 'failed') applyFilter();
-            counter.classList.toggle('object-jobs-failed', failed.size > 0);
-        };
-        summary.append(chevron(), node('span', 'uk-text-bold', object.name || '#' + object.id), counter);
-        const body = node('div', 'uk-card-body');
-        const detail = translated('a', 'object_jobs_details', 'uk-link-text');
-        detail.href = window.swac.config.app_root + '/sites/object/view.html?' + new URLSearchParams({oo_id: object.id,
-            ...(object.data_collection ? {data_collection: object.data_collection} : {})});
-        summary.append(detail);
-        section.append(summary, body);
         container.append(section);
         let loaded = false;
-        section.addEventListener('toggle', async () => {
+        async function showJobs() {
             if (!section.open) return;
             if (loaded) return refresh(section, true);
             loaded = true;
@@ -370,9 +445,10 @@ export async function createObjectJobs(container, {objectId} = {}) {
                             latest: (id, load) => request('log:' + storage + ':' + id, load),
                             mount: (row, record) => mountCard(row, record, links.get(String(record.id)),
                                 object, storage, section, shared),
-                            update(row, info, pipelines) {
-                                row.updatePipelines?.(pipelines);
-                                if (info?.log) section.setOutcome(storage, row.swac_dataset.id, info.log);
+                            group: (rows, memberships, edges, pipelineStart) =>
+                                groupCards(rows, memberships, edges, storage, shared, pipelineStart),
+                            update(row, info) {
+                                if (info?.log) section.setOutcome?.(storage, row.swac_dataset.id, info.log);
                                 const time = row.querySelector('[data-job-time]');
                                 if (!time) return;
                                 const value = dateLabel(info?.log?.ts) || '-';
@@ -385,8 +461,9 @@ export async function createObjectJobs(container, {objectId} = {}) {
                     host.replaceChildren(translated('p', 'object_jobs_error', 'uk-alert-warning'));
                 }
             }
-        });
-        if (objectId != null) section.open = true;
+        }
+        if (standalone) await showJobs();
+        else section.addEventListener('toggle', showJobs);
     }
     function refresh(section, tables) {
         for (const view of section.views) view.refreshJobStatus();

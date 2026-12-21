@@ -61,8 +61,8 @@ document.addEventListener('swac_components_complete', async () => {
     const container = document.querySelector('[data-object-joblist]');
     if (!container || !objectId) return;
     try {
-        const {createObjectJobLists} = await import('../datajobs/joblist.js');
-        await createObjectJobLists(container, objectId);
+        const {createObjectJobs} = await import('./objectjobs.js');
+        await createObjectJobs(container, {objectId});
     } catch (error) {
         container.classList.add('uk-alert-warning');
         container.setAttribute('role', 'alert');
