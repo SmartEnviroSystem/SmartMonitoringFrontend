@@ -1,4 +1,8 @@
+import {settings} from './effects.js';
+import {mountList} from './effectview.js';
 import ViewHandler from '/SWAC/swac/ViewHandler.js';
+import {ensureJobViewAvailable} from './jobavailability.js';
+import {enabled, pipelineMembers, pipelinesForJob, normalizeJobStates} from './jobruntime.js';
 import {createJobHistory, createHistoryLoader, formatDuration, errorDescription} from './jobhistory.js';
 
 /** Mount into an empty, uniquely named container after swac_components_complete.
@@ -8,28 +12,59 @@ export async function createJobList(container, {
     fromName = 'datajobs',
     fromWheres = {},
     objectId,
+    object,
     relations,
     loadRelations = loadJobRelations,
-    apiBase = '/SmartDataJobs/smartdatajobs/jobexecution/',
-    smartdataurl = '/SmartData',
-    storage = 'smartmonitoring',
+    apiBase = settings().apiBase,
+    smartdataurl = settings().smartdataurl,
+    storage = fromWheres.storage || settings().storage,
     collection = 'datajobs',
     refreshInterval = 5000
 } = {}) {
     if (!container || !container.id)
         throw new Error('Joblist requires a container with a unique id.');
+    if (!await ensureJobViewAvailable(container, {smartdataurl})) return null;
+
+    if (storage !== settings().storage && fromName === collection) {
+        fromName = smartdataurl.replace(/\/$/, '') + '/smartdata/records/' + encodeURIComponent(collection)
+            + '?storage=' + encodeURIComponent(storage);
+        fromWheres = {...fromWheres};
+        delete fromWheres.storage;
+    }
+    const manual = new Set();
+    let assignmentError = false;
+    let effectsView;
+    let pipelines = [];
+    let pipelineStates = new Map();
+    let standaloneStates = new Map();
+    let topologyError = '';
+    let allEdges = [];
+    try {
+        const source = await window.swac.Model.load({fromName: collection + '_pipelines', fromWheres: {storage}});
+        pipelines = source.getSets().filter(Boolean);
+    } catch (error) {
+        topologyError = 'job_pipeline_setup_unavailable';
+        console.error('Joblist: pipeline definitions could not be loaded.', error);
+    }
 
     if (objectId != null) {
         if (!/^\d+$/.test(String(objectId)))
             throw new Error('Invalid monitoring object id.');
-        const assignments = await window.swac.Model.load({
-            fromName: collection + '_join_oo',
-            fromWheres: {storage, filter: 'oo_id,eq,' + objectId}
-        });
-        const ids = new Set(assignments.getSets().filter(link => link?.datajob_id != null)
-            .map(link => String(link.datajob_id)));
+        try {
+            const assignments = await window.swac.Model.load({
+                fromName: collection + '_join_oo',
+                fromWheres: {storage, filter: 'oo_id,eq,' + objectId}
+            });
+            for (const link of assignments.getSets()) {
+                if (link?.datajob_id != null) manual.add(String(link.datajob_id));
+            }
+        } catch {
+            assignmentError = true;
+        }
+        const ids = new Set(manual);
         if (ids.size) {
-            relations = relations ?? await loadJobRelations(null, {collection, storage});
+            relations = relations ?? await loadRelations(null, {collection, storage});
+            allEdges = relations;
             // Include every active successor, without following links back to other roots.
             const pending = [...ids];
             for (let index = 0; index < pending.length; index++) {
@@ -52,7 +87,8 @@ export async function createJobList(container, {
         }
     }
 
-    const response = await fetch(new URL('../../sites/datajobs/joblist.html', import.meta.url));
+    const template = new URL('../../sites/datajobs/joblist.html', import.meta.url);
+    const response = await fetch(template, {cache: 'no-store'});
     if (!response.ok)
         throw new Error('Could not load joblist.html: ' + response.status);
     container.innerHTML = await response.text();
@@ -67,11 +103,13 @@ export async function createJobList(container, {
     const actionColors = document.createElement('style');
     actionColors.textContent = [
         ['play', '#32d296'],
-        ['stopJob', '#f0506e'],
+        ['startPipeline', '#32d296'],
+        ['stopJob', '#8b0000'],
+        ['stopPipeline', '#8b0000'],
         ['replay', '#faa05a']
     ].map(([action, color]) =>
         `#${CSS.escape(list.id)} button[id^="${CSS.escape(container.id + '_' + action + '_')}"]:enabled svg { color: ${color}; }`
-    ).join('\n');
+    ).join('\n') + `\n#${CSS.escape(list.id)} button[data-job-start-waiting]:enabled svg { color: #faa05a; }`;
     container.appendChild(actionColors);
     const where = Object.entries(fromWheres).flatMap(([key, value]) =>
         String(value).split('&' + key + '=').map(part => key + '=' + part)).join(' AND ');
@@ -79,7 +117,11 @@ export async function createJobList(container, {
 
     const states = new Map();
     const busy = new Set();
+    const confirming = new Set();
+    const actionErrors = new Map();
+    const stoppedByAction = new Set();
     let edges = relations || [];
+    if (!allEdges.length) allEdges = edges;
     let view;
     let refreshPromise;
     let stateError = '';
@@ -91,29 +133,22 @@ export async function createJobList(container, {
     const current = record => states.get(String(record.id));
     const active = state => state === 'running' || state === 'waiting';
 
-    function rootId(id) {
-        id = String(id);
-        const seen = new Set();
-        while (!seen.has(id)) {
-            seen.add(id);
-            const previous = parents(id);
-            if (!previous.length) return id;
-            if (previous.length !== 1) return null;
-            id = previous[0];
-        }
-        return null;
-    }
+    const memberships = record => pipelinesForJob(record.id, pipelines, allEdges);
+    const pipelineFor = record => {
+        const matches = memberships(record);
+        return matches.length === 1 ? matches[0] : null;
+    };
+    const isPipelineRoot = (record, pipeline) => String(record.id) === String(pipeline.startjob_id);
+    const hasEdges = record => allEdges.some(edge => String(edge.parentId) === String(record.id)
+        || String(edge.childId) === String(record.id));
     function chainActive(record) {
-        const root = rootId(record.id);
-        if (root === null || [...busy].some(id => rootId(id) === root)) return true;
-        const members = [...states].filter(([id]) => rootId(id) === root);
-        const rootTime = Date.parse(states.get(root)?.log?.ts);
-        const failed = members.some(([, info]) => !active(info.state) && info.logCurrent
-            && lastOutcome(info.log) === 'failed'
-            && (!Number.isFinite(rootTime) || Date.parse(info.log?.ts) >= rootTime));
-        // Waiting successors cannot proceed after a failure; allow restarting the chain.
-        return members.some(([, info]) => info.state === 'running'
-            || (info.state === 'waiting' && !failed));
+        const pipeline = pipelineFor(record);
+        if (pipeline) {
+            const snapshot = pipelineStates.get(String(pipeline.id));
+            return !snapshot || snapshot.state !== 'idle' || !!snapshot.waitingRuns?.length
+                || [...busy].some(id => pipelineMembers(pipeline, allEdges).has(id));
+        }
+        return active(current(record)?.state) || busy.has(String(record.id));
     }
     function hasRunningDescendant(record) {
         return hasDescendant(record, info => info?.state === 'running');
@@ -133,28 +168,64 @@ export async function createJobList(container, {
         return false;
     }
 
-    // Display rules; execution guards and API calls remain separate.
+    function rootPipeline(record) {
+        const pipeline = pipelineFor(record);
+        return pipeline?.id != null && isPipelineRoot(record, pipeline) ? pipeline : null;
+    }
     function showStart(record) {
-        return !!current(record)?.state && current(record).state !== 'running'
-            && !parents(record.id).length && !hasRunningDescendant(record);
+        return current(record)?.known && !topologyError && enabled(record.active)
+            && (!active(current(record).state) || waitingSingleJob(record))
+            && memberships(record).length <= 1 && (!hasEdges(record) || !!pipelineFor(record));
+    }
+    function showStartPipeline(record) {
+        return !!rootPipeline(record) && showStart(record) && !showStopPipeline(record);
+    }
+    function canStartPipeline(record) {
+        return showStartPipeline(record) && !confirming.has(String(record.id)) && !chainActive(record) && !hasRunningDescendant(record);
     }
     function showReplay(record) {
         const info = current(record);
-        return !!info?.state && !active(info.state) && parents(record.id).length > 0
-            && rootId(record.id) !== null && info.logCurrent && lastOutcome(info.log) === 'failed';
+        return info?.known && !active(info.state) && memberships(record).length === 1
+            && !isPipelineRoot(record, pipelineFor(record)) && info.logCurrent && lastOutcome(info.log) === 'failed';
     }
-    function showStop(record) {
-        return current(record)?.state === 'running' || hasRunningDescendant(record);
+    function showStopPipeline(record) {
+        const pipeline = rootPipeline(record);
+        const snapshot = pipeline && pipelineStates.get(String(pipeline.id));
+        return !!snapshot && (active(snapshot.state) || !!snapshot.currentRun || !!snapshot.waitingRuns?.length);
     }
-
-    function canStart(record) {
-        return !!current(record)?.state && !parents(record.id).length && !chainActive(record);
+    const showStop = record => active(standaloneStates.get(String(record.id)));
+    const waitingSingleJob = record => standaloneStates.get(String(record.id)) === 'waiting'
+        && current(record)?.state === 'waiting' && !current(record).pipelineLive;
+    function canStart(record) { return showStart(record) && (waitingSingleJob(record) || !chainActive(record)); }
+    function canReplay(record) { return showReplay(record) && !chainActive(record); }
+    // SmartDataJobs treats a missing stoppable flag as true.
+    const stoppable = job => job?.stoppable == null || enabled(job.stoppable);
+    const canStop = record => showStop(record) && stoppable(record);
+    function canStopPipeline(record) {
+        if (!showStopPipeline(record)) return false;
+        const ids = pipelineMembers(rootPipeline(record), allEdges);
+        return rows().every(row => !ids.has(String(row.swac_dataset.id)) || stoppable(row.swac_dataset));
     }
-    function canReplay(record) {
-        return showReplay(record) && !chainActive(record);
-    }
-    function canStop(record) {
-        return current(record)?.state === 'running' && current(record)?.stoppable === true;
+    async function start(record) {
+        const id = String(record.id);
+        if (!canStart(record) || busy.has(id) || confirming.has(id)) return;
+        if (waitingSingleJob(record)) {
+            confirming.add(id);
+            render();
+            try {
+                await UIkit.modal.confirm(text('job_start_waiting_confirm'), {
+                    i18n: {ok: text('job_start_now'), cancel: text('job_cancel')}
+                });
+            } catch {
+                return; // Closing or cancelling the dialog must not execute a job.
+            } finally {
+                confirming.delete(id);
+                render();
+            }
+            // Polling can change the state while the confirmation is open.
+            return execute('startOnce', record, item => waitingSingleJob(item) && canStart(item));
+        }
+        return execute('start', record, canStart);
     }
 
     const historyLoader = createHistoryLoader({
@@ -170,7 +241,7 @@ export async function createJobList(container, {
     window[list.id + '_options'] = {
         rowHover: true,
         showWhenNoData: true,
-        customAfterAddSet: () => queueMicrotask(() => { if (view) render(); }),
+        customAfterAddSet: () => queueMicrotask(() => { if (view) { render(); effectsView?.render(); } }),
         plugins: new Map([
             ['TableFilter', {id: 'TableFilter', active: true, caseSensitive: false, defaultMatch: 'contains'}],
             ['TableSort', {id: 'TableSort', active: true}],
@@ -178,6 +249,7 @@ export async function createJobList(container, {
                 id: 'TableHierarchy', active: true, linear: true,
                 ...(relations === undefined ? {loadRelations: async component => {
                     edges = await loadRelations(component, {collection, storage});
+                    allEdges = edges;
                     return edges;
                 }} : {relations}),
                 expandWhen: record => current(record)?.state === 'running'
@@ -194,22 +266,36 @@ export async function createJobList(container, {
                         id: container.id + '_play', icon: 'play',
                         get title() { return text('job_start'); },
                         visible: showStart,
-                        disabled: record => busy.has(String(record.id)) || !canStart(record),
-                        onClick: record => execute('start', record, canStart)
+                        disabled: record => busy.has(String(record.id)) || confirming.has(String(record.id)) || !canStart(record),
+                        onClick: start
+                    },
+                    {
+                        id: container.id + '_startPipeline', icon: 'git-branch',
+                        get title() { return text('job_start_pipeline'); },
+                        visible: showStartPipeline,
+                        disabled: record => !canStartPipeline(record),
+                        onClick: record => execute('startPipeline', record, canStartPipeline, rootPipeline(record)?.id)
                     },
                     {
                         id: container.id + '_replay', icon: 'refresh',
-                        get title() { return text('job_replay'); },
+                        get title() { return text('job_restart_step_once'); },
                         visible: showReplay,
-                        disabled: record => busy.has(String(record.id)),
-                        onClick: record => execute('start', record, canReplay)
+                        disabled: record => busy.has(String(record.id)) || !canReplay(record),
+                        onClick: record => execute('startOnce', record, canReplay)
                     },
                     {
                         id: container.id + '_stopJob', icon: 'ban',
                         get title() { return text('job_stop'); },
                         visible: showStop,
-                        disabled: record => busy.has(String(record.id)),
+                        disabled: record => busy.has(String(record.id)) || !canStop(record),
                         onClick: record => execute('stop', record, canStop)
+                    },
+                    {
+                        id: container.id + '_stopPipeline', icon: 'minus-circle',
+                        get title() { return text('job_stop_pipeline'); },
+                        visible: showStopPipeline,
+                        disabled: record => busy.has(String(record.id)) || !canStopPipeline(record),
+                        onClick: record => execute('stopPipeline', record, canStopPipeline, rootPipeline(record)?.id)
                     }
                 ]
             }]
@@ -221,6 +307,18 @@ export async function createJobList(container, {
     view = list.swac_comp;
 
     window.swac.lang.translateAll(container);
+    if (assignmentError) {
+        const notice = document.createElement('p');
+        notice.className = 'uk-alert-warning';
+        notice.textContent = window.swac.lang.getTranslationForId('core.sourceerror')
+            .replace('%source%', collection + '_join_oo');
+        container.prepend(notice);
+    }
+    effectsView = mountList(container, {
+        apiBase, smartdataurl, storage, collection, headers: view.options.fromHeaders,
+        storages: objectId == null ? [storage] : [...new Set([storage, ...settings().storages])]
+    }, rows, object, manual, renderHeaders);
+    view.refreshJobEffects = effectsView.refresh;
     render();
     await refresh();
     // Poll only while this instance is attached; no global lifecycle changes.
@@ -245,11 +343,11 @@ export async function createJobList(container, {
         const body = await response.json();
         if (!response.ok || body.errors?.length)
             throw new Error(body.errors?.join('; ') || 'HTTP ' + response.status);
-        if (action === 'start' && Array.isArray(body.jobs)) {
-            const failures = body.jobs.filter(job => job.state === 'failed' || job.paramError);
+        if (['start', 'startOnce', 'startPipeline'].includes(action) && (Array.isArray(body.jobs) || body.job)) {
+            const failures = (body.jobs || [body.job]).filter(job => job.state === 'failed' || job.paramError || job.error);
             if (failures.length) {
                 const details = failures.map(job => {
-                    const reason = [...new Set([job.paramError, job.statemsg].filter(Boolean))].join(' — ');
+                    const reason = [...new Set([job.paramError, job.statemsg, job.error].filter(Boolean))].join(' — ');
                     return (job.name || '#' + (job.id ?? id)) + ': ' + (reason || text('job_result_error'));
                 });
                 throw new Error(details.join('; '));
@@ -277,23 +375,21 @@ export async function createJobList(container, {
         logError = '';
         try {
             const body = await request('states');
-            if (!Array.isArray(body.jobs) || body.jobs.some(job => job.error && job.id == null))
-                throw new Error('Invalid SmartDataJobs states response.');
-
-            const runtime = new Map(body.jobs.map(job => [String(job.id), job]));
-            const needed = new Set(rows().map(row => String(row.swac_dataset.id)));
-            for (const id of [...needed]) for (const parent of parents(id)) needed.add(parent);
-            const next = new Map([...runtime].map(([id, job]) => [id, {
-                state: typeof job.state === 'string' ? job.state : null,
-                stoppable: job.stoppable === true, log: null, logCurrent: false
-            }]));
+            const definitions = rows().map(row => row.swac_dataset);
+            const next = normalizeJobStates(body, definitions, pipelines, allEdges);
+            standaloneStates = new Map(body.jobs.map(job => [String(job.id), job.state]));
+            pipelineStates = new Map(body.pipelines.map(pipeline => [String(pipeline.chainid), pipeline]));
+            if (body.logError || body.pipelines.some(pipeline => pipeline.currentRun?.error))
+                logError = text('job_logs_unavailable');
+            const needed = new Set(definitions.map(record => String(record.id)));
             await Promise.all([...needed].map(async id => {
-                if (!runtime.has(id)) return;
+                const info = next.get(id);
+                if (!info || info.log || info.pipelineLive) return;
                 try {
-                    const log = await latestLog(id, runtime.get(id));
-                    const timestamp = runtime.get(id).lastlog?.[0]?.ts;
-                    Object.assign(next.get(id), {log, logCurrent: !!log
-                        && (!timestamp || Date.parse(timestamp) === Date.parse(log.ts))});
+                    const log = await latestLog(id, {});
+                    // A standalone snapshot must not inherit another pipeline's last result.
+                    if (info.standalone && log?.chainid != null) return;
+                    Object.assign(info, {log, logCurrent: !!log});
                 } catch (error) {
                     logError = text('job_logs_unavailable');
                     console.error('Joblist: latest result could not be loaded.', error);
@@ -303,6 +399,8 @@ export async function createJobList(container, {
             for (const [id, info] of next) states.set(id, info);
         } catch (error) {
             states.clear();
+            pipelineStates.clear();
+            standaloneStates.clear();
             stateError = text('job_states_unavailable');
             console.error('Joblist: live states could not be loaded.', error);
         }
@@ -311,25 +409,51 @@ export async function createJobList(container, {
     function rows() {
         return [...list.querySelectorAll('tr.swac_repeatedForSet')].filter(row => row.swac_dataset);
     }
-    function render() {
-        const {scrollX, scrollY} = window;
+    function renderHeaders() {
         for (const th of list.querySelectorAll('th[data-job-column]')) {
-            // Preserve TableFilter's input and its original attribute key.
+            // The heading can already be translated when TableFilter creates its input.
+            const column = th.dataset.jobColumn;
+            const input = th.querySelector('input[swac_table_filter_attrname]');
+            if (input && input.getAttribute('swac_table_filter_attrname') !== column)
+                input.setAttribute('swac_table_filter_attrname', column);
             const node = th.firstChild;
-            const title = text('job_column_' + th.getAttribute('data-job-column').replace(/^job_/, ''));
+            const title = text('job_column_' + column.replace(/^job_/, ''));
             if (node?.nodeType === 3 && node.nodeValue !== title) node.nodeValue = title;
         }
         const actionHeader = list.querySelector('.swac_tableactions_header');
         if (actionHeader) update(actionHeader, 'textContent', text('job_column_actions'));
+    }
+    function render() {
+        const {scrollX, scrollY} = window;
+        renderHeaders();
         for (const row of rows()) {
             const info = current(row.swac_dataset);
+            const waiting = !!waitingSingleJob(row.swac_dataset);
+            for (const [action, key] of [
+                ['play', waiting ? 'job_start_waiting_title' : 'job_start'],
+                ['startPipeline', 'job_start_pipeline'],
+                ['stopJob', 'job_stop'],
+                ['stopPipeline', 'job_stop_pipeline']
+            ]) {
+                const button = row.querySelector(`button[id^="${CSS.escape(container.id + '_' + action + '_')}"]`);
+                if (!button) continue;
+                if (action === 'play') button.toggleAttribute('data-job-start-waiting', waiting);
+                const title = text(key);
+                update(button, 'title', title);
+                if (button.getAttribute('aria-label') !== title) button.setAttribute('aria-label', title);
+            }
             const outcome = lastOutcome(info?.log);
-            const result = outcome === 'ok'
+            const actionFailure = actionErrors.get(String(row.swac_dataset.id));
+            const result = actionFailure
+                ? {label: 'job_result_error', tone: 'danger'}
+                : outcome === 'ok'
                 ? {label: 'job_result_success', tone: 'success'}
                 : outcome === 'failed'
                     ? {label: resultLabel(info.log), tone: 'danger'}
                     : {label: 'job_result_unknown', tone: 'neutral'};
-            const status = info?.state === 'running'
+            const status = !active(info?.state) && stoppedByAction.has(String(row.swac_dataset.id))
+                ? {label: 'job_status_stopped', tone: 'neutral'}
+                : info?.state === 'running'
                 ? {label: 'job_status_running', tone: 'warning'}
                 : info?.state === 'waiting'
                     ? {label: 'job_status_waiting', tone: 'neutral'}
@@ -342,12 +466,19 @@ export async function createJobList(container, {
             badge(row.querySelector('[attrname="job_status"]'), status,
                 active(info?.state) ? '' : resultMessage(info?.log, text));
             badge(row.querySelector('[attrname="job_last_result"]'), result, resultMessage(info?.log, text));
+            if (actionFailure) {
+                update(row.querySelector('[attrname="job_last_result"]'), 'textContent',
+                    text('job_result_error') + ': ' + actionFailure);
+                update(row.querySelector('[attrname="job_last_result"]'), 'title', actionFailure);
+            }
             update(row.querySelector('[attrname="job_last_duration"]'), 'textContent', formatDuration(info?.log?.durationms));
             const isRoot = !parents(row.swac_dataset.id).length;
             const rootTime = Date.parse(info?.log?.ts);
+            const chainrunid = info?.chainrunid || info?.log?.chainrunid;
             const failedChild = isRoot && hasDescendant(row.swac_dataset, child =>
                 child?.logCurrent && !active(child.state) && lastOutcome(child.log) === 'failed'
-                && (!Number.isFinite(rootTime) || Date.parse(child.log?.ts) >= rootTime));
+                && (chainrunid ? child.log?.chainrunid === chainrunid
+                    : !Number.isFinite(rootTime) || Date.parse(child.log?.ts) >= rootTime));
             const warning = row.querySelector('[data-job-chain-warning]');
             update(warning, 'hidden', !failedChild);
             update(warning, 'title', text('job_chain_child_failed'));
@@ -358,7 +489,11 @@ export async function createJobList(container, {
         }
         view.getPlugin('TableHierarchy').swac_comp.render();
         view.getPlugin('TableActions').swac_comp.refresh();
-        update(message, 'textContent', [stateError, logError, actionError].filter(Boolean).join(' '));
+        update(message, 'textContent', [topologyError && text(topologyError),
+            rows().some(row => memberships(row.swac_dataset).length > 1) && text('job_pipeline_context_required'),
+            rows().some(row => hasEdges(row.swac_dataset) && !memberships(row.swac_dataset).length)
+                && text('job_pipeline_assignment_missing'),
+            stateError, logError, actionError].filter(Boolean).join(' '));
         update(message, 'hidden', !message.textContent);
         update(message, 'className', actionError ? 'uk-alert-danger' : 'uk-alert-warning');
         if (window.scrollX !== scrollX || window.scrollY !== scrollY)
@@ -374,20 +509,36 @@ export async function createJobList(container, {
     function update(element, property, value) {
         if (element[property] !== value) element[property] = value;
     }
-    async function execute(action, record, allowed) {
+    async function execute(action, record, allowed, targetId) {
         const id = String(record.id);
         if (busy.has(id) || !allowed(record)) return;
         busy.add(id);
         actionError = '';
         render();
         try {
-            await request(action, id);
+            await request(action, targetId ?? id);
+            actionErrors.delete(id);
+            if (action === 'stop' || action === 'stopPipeline') {
+                const pipeline = pipelineFor(record);
+                const stoppedIds = action === 'stopPipeline' && pipeline
+                    ? pipelineMembers(pipeline, allEdges) : new Set([id]);
+                for (const stoppedId of stoppedIds) {
+                    stoppedByAction.add(String(stoppedId));
+                    actionErrors.delete(String(stoppedId));
+                }
+            } else if (['start', 'startOnce', 'startPipeline'].includes(action)) {
+                const pipeline = pipelineFor(record);
+                const startedIds = action === 'startPipeline' && pipeline
+                    ? pipelineMembers(pipeline, allEdges) : new Set([id]);
+                for (const startedId of startedIds) stoppedByAction.delete(String(startedId));
+            }
             if (refreshPromise) await refreshPromise;
             await refresh();
         } catch (error) {
             const detail = typeof error === 'string' ? error : error?.message
                 || (typeof error?.status === 'number' ? 'HTTP ' + error.status : '');
             actionError = [text('job_action_failed'), detail].filter(Boolean).join(' ');
+            actionErrors.set(id, detail || text('job_action_failed'));
             console.error('Joblist: action failed.', error);
             if (refreshPromise) await refreshPromise;
             await refresh();
@@ -442,11 +593,11 @@ function lastOutcome(log) {
 
 async function loadJobRelations(view, {collection, storage}) {
     const source = await window.swac.Model.load({
-        fromName: collection + '_chain',
+        fromName: collection + '_edges',
         fromWheres: {storage, filter: 'active,eq,true'},
         fromHeaders: view?.options.fromHeaders
     });
     return source.getSets()
         .filter(link => link && (link.active === true || link.active === 'true' || link.active === 1))
-        .map(link => ({parentId: link.pre_job_id, childId: link.post_job_id}));
+        .map(link => ({parentId: link.pre_job_id, childId: link.post_job_id, chainid: link.chainid}));
 }

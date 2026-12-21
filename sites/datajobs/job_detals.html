@@ -10,9 +10,11 @@
     <link rel="stylesheet" href="../../css/global.css" />
 
     <link rel="stylesheet" href="/SWAC/swac/libs/uikit/css/uikit.min.css" />
+    <link rel="stylesheet" href="../../css/datajobs.css" />
     <script src="/SWAC/swac/libs/uikit/js/uikit.min.js"></script>
     <script src="/SWAC/swac/libs/uikit/js/uikit-icons.min.js"></script>
     <script src="/SWAC/swac/swac.js" type="module"></script>
+    <script src="../../js/datajobs/job_detals.js"></script>
 
 
     <link rel="stylesheet" href="../../customisations/global.css" />
@@ -26,7 +28,7 @@
 <article>
     <h1 class="uk-article-title">Job</h1>
 
-    <div id="job_details" swa="Present FROM datajobs WHERE filter=id,eq,{{id}}"></div>
+    <div id="job_details" data-swa="Present FROM datajobs WHERE filter=id,eq,{{id}}"></div>
 </article>
 <div id="favs" swa="Favourites"></div>
 </body>

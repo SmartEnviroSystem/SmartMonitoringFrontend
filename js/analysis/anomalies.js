@@ -5,7 +5,6 @@ var anomaliesOptions = {
     sourceId: 'anomalies_source',
     checksId: 'anomalies_checks',
     storage: 'smartmonitoring',
-    smartdataUrl: '/SmartData',
     lyserUrl: '/SmartDataLyser/smartdatalyser/anomaly/',
     seriesColor: '#1e87f0',
     checkColors: {
@@ -138,7 +137,8 @@ function updateCheckParams() {
 function buildRequests() {
     let source = getSource();
     let common = new URLSearchParams({
-        smartdataurl: anomaliesOptions.smartdataUrl,
+        // The SmartData address comes from configuration.js, as on the other pages
+        smartdataurl: window.swac.config.globalparams.smartdataurlnenc,
         storage: anomaliesOptions.storage,
         collection: source.collection,
         dateattribute: source.timeAttr,
@@ -258,7 +258,6 @@ function clearResult() {
     document.querySelector('.anomalies_result').hidden = true;
     document.querySelector('.anomalies_zoomreset').hidden = true;
     document.querySelector('.anomalies_parameters').innerHTML = '';
-    document.querySelector('.anomalies_summary').innerHTML = '';
     document.querySelector('.anomalies_table').innerHTML = '';
     document.querySelector('.anomalies_requests').innerHTML = '';
 }
@@ -302,7 +301,7 @@ function loadSeries() {
         params.append('filter', source.filter);
     params.append('filter', timeAttr + ',gt,' + source.from);
     params.append('filter', timeAttr + ',lt,' + source.to);
-    let url = anomaliesOptions.smartdataUrl + '/smartdata/records/' + encodeURIComponent(collection) + '?' + params.toString();
+    let url = window.swac.config.globalparams.smartdataurlnenc + '/smartdata/records/' + encodeURIComponent(collection) + '?' + params.toString();
 
     return fetch(url).then(function (response) {
         if (!response.ok)
@@ -339,30 +338,20 @@ function formatParameters(parameters) {
     return parts.join(', ');
 }
 
-function renderSummary(results) {
-    let list = document.querySelector('.anomalies_summary');
+/**
+ * Lists the parameters each check used in the technical details.
+ */
+function renderParameters(results) {
     for (let checkResult of results) {
-        let item = document.createElement('li');
+        if (!checkResult.result)
+            continue;
         let name = document.createElement('span');
         name.className = 'uk-text-bold';
         name.style.color = anomaliesOptions.checkColors[checkResult.check];
         name.textContent = getAnomaliesText('data_anomalies_' + checkResult.check, checkResult.check) + ': ';
-        item.appendChild(name);
-
-        let text = document.createElement('span');
-        if (checkResult.error) {
-            text.className = 'uk-text-danger';
-            text.textContent = getAnomaliesText('data_anomalies_check_error', 'The check failed') + ' - ' + checkResult.error;
-        } else {
-            text.textContent = getAnomaliesText('data_anomalies_findings', 'Findings') + ' '
-                    + checkResult.result.anomalies.length;
-            // The parameters are only needed for checking, they are shown in the technical details
-            let paramItem = document.createElement('li');
-            paramItem.append(name.cloneNode(true), formatParameters(checkResult.result.parameters));
-            document.querySelector('.anomalies_parameters').appendChild(paramItem);
-        }
-        item.appendChild(text);
-        list.appendChild(item);
+        let item = document.createElement('li');
+        item.append(name, formatParameters(checkResult.result.parameters));
+        document.querySelector('.anomalies_parameters').appendChild(item);
     }
 }
 
@@ -417,7 +406,7 @@ function renderTable(results) {
         row.appendChild(cell);
         body.appendChild(row);
     }
-    return anomalies.length;
+
 }
 
 /**
@@ -552,38 +541,44 @@ function executeAnalysis(event) {
     });
     Promise.all([Promise.all(requests.map(runCheck)), seriesProm]).then(function ([results, series]) {
         document.querySelector('.anomalies_result').hidden = false;
-        renderSummary(results);
-        let count = renderTable(results);
+        renderParameters(results);
+        renderTable(results);
         renderChart(series, results);
 
+        // Only problems are reported, the chart shows the findings
         let messages = [];
         if (results.every(checkResult => checkResult.error))
             messages.push(getAnomaliesText('data_anomalies_all_failed', 'All checks failed. Is SmartDataLyser deployed?'));
-        else
-            messages.push(getAnomaliesText('data_anomalies_found', 'Anomalies found') + ': ' + count);
+        else {
+            for (let checkResult of results.filter(curResult => curResult.error))
+                messages.push(getAnomaliesText('data_anomalies_' + checkResult.check, checkResult.check) + ': '
+                        + getAnomaliesText('data_anomalies_check_error', 'The check failed') + ' - ' + checkResult.error);
+        }
         if (!series)
             messages.push(getAnomaliesText('data_anomalies_series_error', 'The values for the chart could not be loaded.'));
         setStatus(messages.join(' '));
     });
 }
 
+/**
+ * Fills the advanced settings from the URL, e.g. when coming from the anomaly overview.
+ */
+function fillSettingsFromUrl() {
+    let params = new URLSearchParams(window.location.search);
+    for (let input of document.querySelectorAll('#anomalies_form input[type="number"]')) {
+        let name = input.name || input.id.replace('anomalies_', '');
+        if (params.get(name))
+            input.value = params.get(name);
+    }
+}
+
 function initialise() {
+    fillSettingsFromUrl();
     updateCheckParams();
 
     let form = document.querySelector('#anomalies_form');
     form.addEventListener('submit', executeAnalysis);
     document.querySelector('.anomalies_zoomreset').addEventListener('click', resetZoom);
-    form.addEventListener('reset', function () {
-        // Wait until the browser has reset the inputs (the period goes back to the Dataselect preset)
-        setTimeout(function () {
-            let comp = getSourceComponent();
-            if (comp)
-                comp.setSelection('');
-            selectAllChecks();
-            setStatus('');
-            clearResult();
-        }, 0);
-    });
     // Old results do not match a new selection
     document.addEventListener('swac_' + anomaliesOptions.sourceId + '_dataselect_changed', function () {
         setStatus('');

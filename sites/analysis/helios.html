@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="HELIOS-Auswertung mit vorhandenen HELIOS-Bild-, Satelliten- und Einstrahlungsdaten">
+  <title>HELIOS – Auswertung (Frontend-Prototyp)</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="../../files/icons/32x32.png">
+  <link rel="stylesheet" href="../../css/global.css">
+  <link rel="stylesheet" href="/SWAC/swac/libs/uikit/css/uikit.min.css">
+  <script src="/SWAC/swac/libs/uikit/js/uikit.min.js"></script>
+  <script src="/SWAC/swac/libs/uikit/js/uikit-icons.min.js"></script>
+  <script src="/SWAC/swac/swac.js" type="module"></script>
+  <link rel="stylesheet" href="../../customisations/global.css">
+  <style>
+/* Local prototype layout; colors and controls follow SmartMonitoringFrontend/UIkit.
+   All overrides are scoped to this page to protect the shared stylesheets. */
+body.helios-prototype {
+  --sidebar-width: 224px;
+  --main-navigation-height: 80px;
+  --edge: #e5e5e5;
+  --text: #333;
+  --muted: #777;
+  --accent: #3754fa;
+  min-height: 100vh;
+  color: #666;
+}
+.helios-prototype [hidden] { display: none !important; }
+.helios-prototype button { cursor: pointer; }
+.helios-prototype :is(button, input, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.helios-prototype .visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; border: 0;
+  padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap;
+}
+/* Sidebar: preserve the existing local navigation and mobile drawer. */
+.helios-prototype .sidebar {
+  position: fixed; inset: var(--main-navigation-height) auto 0 0; width: var(--sidebar-width);
+  padding: 20px 12px; display: flex; flex-direction: column;
+  border-right: 1px solid var(--edge); overflow-y: auto; z-index: 20;
+}
+.helios-prototype .brand {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 5px 8px 24px; text-align: left; border: 0;
+  background: transparent; color: var(--text); font: inherit;
+}
+.helios-prototype .brand-mark { flex: 0 0 40px; width: 40px; color: var(--accent); }
+.helios-prototype .brand-mark svg { display: block; width: 40px; height: 40px; }
+.helios-prototype .brand strong { display: block; font-size: 22px; line-height: 1.2; }
+.helios-prototype .brand small {
+  display: block; margin-top: 4px; font-size: 9px;
+  letter-spacing: .45px; color: var(--muted);
+}
+.helios-prototype .nav-heading {
+  font-size: 11px; letter-spacing: 1px; color: var(--muted);
+  font-weight: 700; margin: 16px 10px 8px;
+}
+.helios-prototype .nav-link {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  min-height: 40px; padding: 8px 12px; border: 0; border-radius: 5px;
+  background: transparent; text-align: left; color: #666; font: inherit;
+}
+.helios-prototype .nav-link > span {
+  flex: 0 0 18px; font-size: 18px; line-height: 1; text-align: center;
+}
+.helios-prototype .nav-link:hover { background: #f6f6f6; color: var(--text); }
+.helios-prototype .nav-link.active { background: #e3e6f7; color: var(--accent); }
+.helios-prototype .sidebar-bottom {
+  padding: 20px 10px 4px; border-top: 1px solid var(--edge); margin-top: auto;
+}
+.helios-prototype .sidebar-bottom strong { color: var(--muted); font-size: 11px; letter-spacing: 1px; }
+.helios-prototype .sidebar-bottom p { margin: 8px 0 2px; font-size: 13px; }
+.helios-prototype .sidebar-bottom small { color: var(--muted); }
+.helios-prototype .status-dot {
+  display: inline-block; width: 7px; height: 7px;
+  background: #5c6bff; border-radius: 50%; margin-right: 5px;
+}
+/* Header and page spacing; typography is inherited from UIkit/project CSS. */
+.helios-prototype .app-body { min-height: calc(100vh - var(--main-navigation-height)); margin-left: var(--sidebar-width); }
+.helios-prototype .topbar {
+  min-height: 68px; padding: 15px 30px; display: flex;
+  align-items: center; gap: 20px; border-bottom: 1px solid var(--edge);
+}
+.helios-prototype .topbar-search { position: relative; flex: 1 1 180px; min-width: 0; max-width: 440px; }
+.helios-prototype .search-symbol {
+  position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+  font-size: 24px; color: var(--muted); pointer-events: none;
+}
+.helios-prototype .topbar-search input { width: 100%; padding-left: 38px; }
+.helios-prototype .topbar-project { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.helios-prototype .main-content { max-width: 1390px; margin: 0 auto; padding: 50px 30px 30px; }
+.helios-prototype .page-heading {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 20px; margin-bottom: 24px;
+}
+.helios-prototype .swac_version { display: none; }
+.helios-prototype .page-heading p { margin: 12px 0 0; color: var(--muted); }
+.helios-prototype .panel-status {
+  background: #e3e6f7; color: var(--accent); border-radius: 5px;
+  font-size: 11px; white-space: nowrap; text-transform: none;
+}
+.helios-prototype .context-bar {
+  padding: 20px; display: flex; justify-content: space-between;
+  align-items: center; gap: 20px; margin-bottom: 20px;
+}
+.helios-prototype .context-text { display: flex; flex-direction: column; gap: 4px; }
+.helios-prototype .context-text strong { color: var(--text); }
+.helios-prototype .context-text span { font-size: 13px; color: var(--muted); }
+.helios-prototype .prototype-controls { display: flex; align-items: flex-end; gap: 10px; }
+.helios-prototype .prototype-controls label {
+  font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 5px;
+}
+.helios-prototype .prototype-controls select { min-width: 140px; }
+/* Original four-panel structure, using UIkit cards and project colors. */
+.helios-prototype .dashboard-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.helios-prototype .panel { min-width: 0; padding: 0; border-radius: 5px; overflow: hidden; }
+.helios-prototype .panel-header {
+  min-height: 60px; display: flex; flex-wrap: wrap; justify-content: space-between;
+  align-items: center; padding: 20px; gap: 10px; border-bottom: 1px solid var(--edge);
+}
+/* Shared global.css sets all h2 to 36px !important; use card-sized titles here only. */
+.helios-prototype h2.uk-card-title { font-size: 20px !important; line-height: 1.4; overflow-wrap: anywhere; }
+.helios-prototype .panel-body { padding: 20px; }
+.helios-prototype .placeholder {
+  margin: 0; border: 1px dashed #a7b5c1; border-radius: 3px;
+  display: flex; align-items: center; justify-content: center; flex-direction: column;
+  gap: 8px; text-align: center; padding: 24px; min-height: 180px; background: #f7f9fb;
+}
+.helios-prototype .placeholder-large { min-height: 275px; }
+.helios-prototype .placeholder-small { min-height: 170px; }
+.helios-prototype .placeholder-detail { min-height: 400px; }
+.helios-prototype .placeholder-icon { font-size: 36px; line-height: 1; color: #727683; }
+.helios-prototype .placeholder strong { font-size: 16px; color: var(--text); }
+.helios-prototype .placeholder p { max-width: 340px; color: var(--muted); margin: 0; font-size: 14px; }
+.helios-prototype .placeholder small { color: var(--muted); font-size: 12px; margin-top: 8px; }
+.helios-prototype .panel-footer {
+  padding: 16px 20px; display: flex; flex-wrap: wrap;
+  align-items: center; justify-content: space-between; gap: 12px;
+  color: var(--muted); font-size: 12px; border-top: 1px solid var(--edge);
+}
+.helios-prototype .text-button { white-space: normal; }
+.helios-prototype .back-button { margin-bottom: 20px; }
+.helios-prototype .menu-toggle { display: none; font-size: 22px; padding: 0 8px; }
+.helios-prototype .mobile-backdrop { display: none; }
+@media (max-width: 1120px) {
+  .helios-prototype .topbar-project { display: none; }
+  .helios-prototype .prototype-controls { display: none; }
+}
+@media (max-width: 950px) {
+  body.helios-prototype { --sidebar-width: 200px; }
+  .helios-prototype .main-content { padding: 30px 20px; }
+  .helios-prototype .topbar { padding: 15px 20px; }
+  .helios-prototype .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
+  .helios-prototype .placeholder-large { min-height: 225px; }
+}
+@media (max-width: 650px) {
+  .helios-prototype .sidebar { width: min(245px, 85vw); transform: translateX(-100%); transition: transform .2s; }
+  .helios-prototype .sidebar.open { transform: translateX(0); }
+  .helios-prototype .mobile-backdrop:not([hidden]) {
+    display: block; position: fixed; inset: var(--main-navigation-height) 0 0; z-index: 15; background: rgba(0, 0, 0, .45);
+  }
+  .helios-prototype .app-body { margin-left: 0; }
+  .helios-prototype .menu-toggle { display: block; }
+  .helios-prototype .topbar { display: grid; grid-template-columns: auto minmax(0, 1fr); padding: 12px 14px; gap: 10px; }
+  .helios-prototype .topbar-search { max-width: none; }
+  .helios-prototype .main-content { padding: 24px 14px; }
+  .helios-prototype .page-heading { display: block; }
+  .helios-prototype .context-bar { padding: 16px; }
+  .helios-prototype .panel-header, .helios-prototype .panel-body { padding: 16px; }
+  .helios-prototype .placeholder { padding: 20px 12px; }
+  .helios-prototype .placeholder-large { min-height: 220px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .helios-prototype .sidebar { transition: none; }
+}
+/* Keep the original application navigation above the independent HELIOS layout. */
+.helios-prototype #main_navigation {
+  position: sticky; top: 0; z-index: 100; min-height: 80px; background: #fff;
+}
+/* Keep the complete native mobile menu when all desktop entries no longer fit. */
+@media (max-width: 1199px) {
+  .helios-prototype #main_navigation { height: 50px; min-height: 50px; }
+  .helios-prototype #main_navigation > .uk-offcanvas-content { display: block !important; }
+  .helios-prototype #main_navigation > nav.uk-visible\@s { display: none !important; }
+  .helios-prototype #main_navigation .uk-navbar-item { min-height: 50px; max-height: 50px; }
+  .helios-prototype #main_navigation .uk-logo img { max-height: 50px; width: auto; }
+}
+
+/* Only size the embedded SWAC views; keep the existing dashboard and navigation. */
+.helios-prototype .helios-component, .helios-prototype .helios-dashboard-slot,
+.helios-prototype #helios_detail_slot { min-width: 0; width: 100%; }
+.helios-prototype #helios_map {
+  width: 100%; height: clamp(280px, 38vh, 400px) !important;
+}
+.helios-prototype .helios-component .swac_collage_mainimg { max-height: 260px; object-fit: contain; }
+.helios-prototype #helios_detail_slot .swac_collage_mainimg { max-height: 50vh; }
+.helios-prototype #helios_keogram .swac_collage_viewer { display: none; }
+.helios-prototype .helios-component .swac_collage_nav { flex-wrap: wrap; }
+.helios-prototype .helios-component .swac_collage_strip { flex-basis: 100%; order: 1; }
+.helios-prototype .helios-component .swac_collage_keogram_columns { height: 220px; }
+.helios-prototype .helios-data-status, .helios-prototype .helios-source { margin: 10px 0 0; overflow-wrap: anywhere; }
+.helios-prototype #helios_irradiance canvas { max-width: 100%; }
+.helios-prototype .helios-component .swac_linechart_timeline input { min-width: 0 !important; }
+/* UIkit's responsive canvas rule collapses an absolutely positioned Leaflet pane. */
+.helios-prototype #helios_map .leaflet-overlay-pane canvas { max-width: none !important; }
+.helios-prototype .helios-raster-legend { margin-top: 12px; }
+.helios-prototype .helios-raster-gradient {
+  height: 12px; margin: 6px 0 3px; border-radius: 2px;
+  background: linear-gradient(to right, #313695, #4575b4, #ffffbf, #f46d43, #a50026);
+}
+.helios-prototype .helios-raster-range { display: flex; justify-content: space-between; gap: 12px; }
+
+/* Preserve the disabled panels' previous dashboard footprint. */
+.helios-prototype .helios-inactive-panel { display: flex; flex-direction: column; min-height: 576px; }
+.helios-prototype .helios-inactive-panel .panel-body { display: flex; flex: 1; }
+.helios-prototype .helios-inactive-panel :is(.helios-dashboard-slot, .helios-component, .helios-inactive-mount) {
+  display: flex; flex-direction: column; flex: 1; min-height: 0;
+}
+.helios-prototype .helios-inactive-placeholder { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; }
+.helios-prototype #helios_detail_slot .helios-inactive-placeholder { min-height: 400px; }
+@media (min-width: 951px) and (max-width: 1120px) {
+  .helios-prototype .helios-inactive-panel { min-height: 626px; }
+}
+@media (max-width: 650px) {
+  .helios-prototype #helios_keogram_panel.helios-inactive-panel { min-height: 610px; }
+  .helios-prototype #helios_irradiance_panel.helios-inactive-panel { min-height: 549px; }
+}
+
+/* Reserve the previous metadata footprint after shortening the map text. */
+.helios-prototype .helios-map-text { container-type: inline-size; }
+.helios-prototype .helios-map-text :is(#helios_map_status, #helios_map_source) { min-height: 2.8em; }
+@container (min-width: 640px) {
+  .helios-prototype .helios-map-text #helios_map_source { min-height: 1.4em; }
+}
+@container (max-width: 360px) {
+  .helios-prototype .helios-map-text :is(#helios_map_status, #helios_map_source) { min-height: 4.2em; }
+}
+@container (max-width: 270px) {
+  .helios-prototype .helios-map-text #helios_map_status { min-height: 5.6em; }
+}
+</style>
+</head>
+<body class="helios-prototype">
+  <nav id="main_navigation" class="swac_navigation_head" swa="Navigation FROM tbl_navigationroute WHERE filter=active,eq,true AND order=id,ASC"></nav>
+  <div id="userform" swa="User"></div>
+  <div id="translate" swa="Translator FROM ../../data/languages/translations.json"></div>
+
+  <!-- Seitenleiste für die lokale HELIOS-Navigation -->
+  <aside class="sidebar uk-background-default" id="sidebar">
+    <button class="brand" type="button" data-page="dashboard" aria-label="HELIOS – Zur Übersicht">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 46 46" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="23" cy="23" r="17" stroke="currentColor" stroke-width="1.7"/>
+          <path d="M5 29C13 18 29 13 42 17M4 34c12 10 27 8 37-3" stroke="currentColor" stroke-width="1.5"/>
+          <circle cx="37" cy="16" r="3.2" fill="currentColor"/>
+        </svg>
+      </span>
+      <span><strong>HELIOS</strong><small>ASI &amp; SATELLITENDATEN</small></span>
+    </button>
+
+    <nav class="navigation" aria-label="Hauptnavigation">
+      <p class="nav-heading">ÜBERSICHT</p>
+      <button class="nav-link active" type="button" data-page="dashboard" aria-current="page"><span aria-hidden="true">▣</span> Dashboard</button>
+
+      <p class="nav-heading">AUSWERTUNG</p>
+      <button class="nav-link" type="button" data-page="karte"><span aria-hidden="true">◇</span> Karte</button>
+      <button class="nav-link" type="button" data-page="wolkenbilder"><span aria-hidden="true">◉</span> Wolkenbilder</button>
+      <button class="nav-link" type="button" data-page="keogramm"><span aria-hidden="true">▥</span> Keogramm</button>
+      <button class="nav-link" type="button" data-page="einstrahlung"><span aria-hidden="true">⌁</span> Einstrahlungsdaten</button>
+      <button class="nav-link" type="button" data-page="satelliten"><span aria-hidden="true">◈</span> Satellitendaten</button>
+      <button class="nav-link" type="button" data-page="sensoren"><span aria-hidden="true">◌</span> Sensoren</button>
+      <button class="nav-link" type="button" data-page="analysen"><span aria-hidden="true">▤</span> Datenanalyse</button>
+
+      <p class="nav-heading">WERKZEUGE</p>
+      <button class="nav-link" type="button" data-page="abfragen"><span aria-hidden="true">≡</span> Abfragen</button>
+      <button class="nav-link" type="button" data-page="reports"><span aria-hidden="true">▧</span> Berichte</button>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <strong>PROJEKTSTAND</strong>
+      <p><span class="status-dot" aria-hidden="true"></span> Frontend-Prototyp</p>
+      <small>HELIOS-Daten · unabhängige Ansichten</small>
+    </div>
+  </aside>
+
+  <div class="mobile-backdrop" id="mobileBackdrop" hidden></div>
+
+  <div class="app-body">
+    <header class="topbar uk-background-default">
+      <button class="menu-toggle uk-button uk-button-default uk-button-small" id="menuToggle" type="button" aria-label="Menü öffnen" aria-controls="sidebar" aria-expanded="false">☰</button>
+      <div class="topbar-search">
+        <label class="visually-hidden" for="navigationSearch">Navigation durchsuchen</label>
+        <span class="search-symbol" aria-hidden="true">⌕</span>
+        <input class="uk-input" id="navigationSearch" type="search" placeholder="Bereich suchen ..." autocomplete="off">
+      </div>
+      <span class="topbar-project">Web Engineering / Team HELIOS</span>
+    </header>
+
+    <main class="main-content">
+      <section class="page-heading" aria-labelledby="pageTitle">
+        <div>
+          <h1 id="pageTitle" class="uk-heading-bullet">HELIOS-Auswertung</h1>
+          <p id="pageDescription">Satelliten-, Wolken- und Einstrahlungsdaten aus vorhandenen HELIOS-Quellen</p>
+        </div>
+      </section>
+
+      <!-- Dashboard-Übersicht -->
+      <section id="dashboardView" aria-label="Dashboard-Übersicht">
+        <div class="context-bar uk-card uk-card-default">
+          <div class="context-text">
+            <strong>Übersicht der HELIOS-Auswertungen</strong>
+            <span>Echte Daten aus unterschiedlichen Standorten und Zeiträumen.</span>
+          </div>
+          <div class="prototype-controls">
+            <label>Standort <select class="uk-select uk-form-small" disabled><option>Noch nicht verbunden</option></select></label>
+            <label>Zeitraum <select class="uk-select uk-form-small" disabled><option>Noch nicht verbunden</option></select></label>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <article class="panel major-panel uk-card uk-card-default uk-card-small">
+            <div class="panel-header uk-card-header"><h2 class="uk-card-title">1. Karte</h2><span id="helios_map_badge" class="panel-status uk-label">Wird geladen</span></div>
+            <div class="panel-body uk-card-body">
+              <div id="helios_map_slot" class="helios-dashboard-slot">
+                <div id="helios_map_view" class="helios-component" data-helios-page="karte">
+                  <div id="helios_map_mount"></div>
+                  <div id="helios_map_legend" class="helios-raster-legend uk-text-meta" hidden>
+                    <strong>IR_108 · Rohwerte (Einheit nicht bestätigt)</strong>
+                    <div class="helios-raster-gradient" aria-hidden="true"></div>
+                    <div class="helios-raster-range"><span id="helios_raster_min"></span><span id="helios_raster_max"></span></div>
+                  </div>
+                  <div class="helios-map-text">
+                    <p id="helios_map_status" class="helios-data-status uk-text-meta">Datenquelle wird geprüft …</p>
+                    <p id="helios_map_source" class="helios-source uk-text-meta"></p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="panel-footer uk-card-footer"><span>Satellitenraster · IR_108</span><button type="button" class="text-button uk-button uk-button-text" data-open="karte">Bereich öffnen →</button></div>
+          </article>
+
+          <article class="panel major-panel uk-card uk-card-default uk-card-small">
+            <div class="panel-header uk-card-header"><h2 class="uk-card-title">2. Wolkenbild-Viewer</h2><span id="helios_clouds_badge" class="panel-status uk-label">Wird geladen</span></div>
+            <div class="panel-body uk-card-body">
+              <div id="helios_clouds_slot" class="helios-dashboard-slot">
+                <div id="helios_clouds_view" class="helios-component" data-helios-page="wolkenbilder">
+                  <div id="helios_clouds_mount"></div>
+                  <p id="helios_clouds_status" class="helios-data-status uk-text-meta">Datenquelle wird geprüft …</p>
+                  <p id="helios_clouds_source" class="helios-source uk-text-meta"></p>
+                </div>
+              </div>
+            </div>
+            <div class="panel-footer uk-card-footer"><span>AllSky · eigene Bildnavigation</span><button type="button" class="text-button uk-button uk-button-text" data-open="wolkenbilder">Bereich öffnen →</button></div>
+          </article>
+
+          <article id="helios_keogram_panel" class="panel helios-inactive-panel uk-card uk-card-default uk-card-small">
+            <div class="panel-header uk-card-header"><h2 class="uk-card-title">3. Keogramm</h2><span id="helios_keogram_badge" class="panel-status uk-label">Platzhalter</span></div>
+            <div class="panel-body uk-card-body">
+              <div id="helios_keogram_slot" class="helios-dashboard-slot">
+                <div id="helios_keogram_view" class="helios-component" data-helios-page="keogramm">
+                  <div id="helios_keogram_mount" class="helios-inactive-mount">
+                    <div class="placeholder helios-inactive-placeholder uk-placeholder" data-helios-placeholder>
+                      <span class="placeholder-icon" aria-hidden="true">▥</span>
+                      <strong>Platzhalter</strong>
+                      <p>Hier wird der zeitliche Verlauf der Wolkenbilder als Keogramm angezeigt.</p>
+                    </div>
+                  </div>
+                  <p id="helios_keogram_status" class="helios-data-status uk-text-meta" hidden></p>
+                  <p id="helios_keogram_source" class="helios-source uk-text-meta" hidden></p>
+                </div>
+              </div>
+            </div>
+            <div class="panel-footer uk-card-footer"><span>Keogramm · eigene Zeitnavigation</span><button type="button" class="text-button uk-button uk-button-text" data-open="keogramm">Bereich öffnen →</button></div>
+          </article>
+
+          <article id="helios_irradiance_panel" class="panel helios-inactive-panel uk-card uk-card-default uk-card-small">
+            <div class="panel-header uk-card-header"><h2 class="uk-card-title">4. Einstrahlungsdaten</h2><span id="helios_irradiance_badge" class="panel-status uk-label">Platzhalter</span></div>
+            <div class="panel-body uk-card-body">
+              <div id="helios_irradiance_slot" class="helios-dashboard-slot">
+                <div id="helios_irradiance_view" class="helios-component" data-helios-page="einstrahlung">
+                  <div id="helios_irradiance_mount" class="helios-inactive-mount">
+                    <div class="placeholder helios-inactive-placeholder uk-placeholder" data-helios-placeholder>
+                      <span class="placeholder-icon" aria-hidden="true">⌁</span>
+                      <strong>Platzhalter: Charts</strong>
+                      <p>Hier wird der Verlauf der gemessenen Einstrahlung angezeigt.</p>
+                    </div>
+                  </div>
+                  <p id="helios_irradiance_status" class="helios-data-status uk-text-meta" hidden></p>
+                  <p id="helios_irradiance_source" class="helios-source uk-text-meta" hidden></p>
+                </div>
+              </div>
+            </div>
+            <div class="panel-footer uk-card-footer"><span>Einstrahlung · eigene Timeline</span><button type="button" class="text-button uk-button uk-button-text" data-open="einstrahlung">Bereich öffnen →</button></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Einzelansicht für ausgewählte Bereiche -->
+      <section id="singleView" class="single-view" hidden aria-label="Einzelansicht">
+        <button type="button" class="back-button uk-button uk-button-text" data-page="dashboard">← Zur Übersicht</button>
+        <article class="panel uk-card uk-card-default uk-card-small">
+          <div class="panel-header uk-card-header"><h2 id="singlePanelTitle" class="uk-card-title">Bereich</h2><span id="singlePanelStatus" class="panel-status uk-label">In Vorbereitung</span></div>
+          <div class="panel-body uk-card-body">
+            <div id="helios_detail_slot"></div>
+            <div id="singlePlaceholder" class="placeholder placeholder-detail uk-placeholder">
+              <span class="placeholder-icon" aria-hidden="true">▢</span>
+              <strong id="singlePlaceholderTitle">Anzeige wird vorbereitet</strong>
+              <p id="singlePanelDescription">Die spätere Datenanzeige wird hier integriert.</p>
+              <small>Frontend-Platzhalter – keine echte Datenanbindung</small>
+            </div>
+          </div>
+        </article>
+      </section>
+
+    </main>
+  </div>
+
+  <script src="../../js/analysis/helios.js"></script>
+</body>
+</html>
