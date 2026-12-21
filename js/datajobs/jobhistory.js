@@ -1,6 +1,6 @@
 /** History groups actual executions, independently of today's chain configuration. */
 export function createJobHistory(host, {loadLogs, replay, text, names, resultState, resultLabel, resultMessage, lastOutcome,
-    pipelineEdges = () => [], isRunning = () => false}) {
+    pipelineEdges = () => [], pipelineName = id => '#' + id, isRunning = () => false}) {
     let generation = 0;
     const node = (tag, content, className) => {
         const element = document.createElement(tag);
@@ -191,6 +191,17 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
         return result;
     };
 
+    // The log does not record whether a timer or a person started the run.
+    const describeStart = (log, runs) => {
+        const parent = runs.find(run => run.runid === log.parentrunid && run !== log);
+        const origin = log.replayofrunid || runs.find(run => run.replayofrunid)?.replayofrunid;
+        const key = origin ? 'replay' : log.chainid != null ? (parent ? 'pipeline_after' : 'pipeline')
+            : parent ? 'after' : Number(log.step ?? 0) > 0 ? 'chain' : 'direct';
+        return node('p', text('job_start_text_' + key).replace('{run}', () => origin)
+            .replace('{pipeline}', () => '"' + pipelineName(log.chainid) + '"')
+            .replace('{job}', () => '"' + names(parent?.datajob_id) + '"'), 'uk-margin-small');
+    };
+
     async function preview(chainrunid, button, target) {
         button.disabled = true;
         target.replaceChildren(info('job_history_loading'));
@@ -261,6 +272,7 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
                         runs.sort(byStep);
                         content.replaceChildren(runs.length ? renderLogs(runs) : info('job_history_empty'));
                         if (pipeline && runs.length) content.prepend(describe(analyse(runs, pipeline, logs), pipeline));
+                        else if (log.chainrunid && runs.length) content.prepend(describeStart(log, runs));
                         if (runs.length >= 1000) content.appendChild(info('job_history_steps_limit'));
                         if (log.chainrunid) {
                             const button = content.appendChild(node('button', text('job_history_preview'), 'uk-button uk-button-default uk-button-small'));

@@ -271,6 +271,7 @@ export async function createJobList(container, {
         resultMessage: log => resultMessage(log, text),
         names: id => rows().map(jobOf).find(job => String(job.id) === String(id))?.name || '#' + id,
         pipelineEdges: pipeline => allEdges.filter(edge => String(edge.chainid) === String(pipeline.id)),
+        pipelineName: id => pipelines.find(pipeline => String(pipeline.id) === String(id))?.name || '#' + id,
         isRunning: (pipeline, chainrunid) => !!chainrunid
             && pipelineStates.get(String(pipeline.id))?.currentRun?.chainrunid === chainrunid,
         ...historyLoader
