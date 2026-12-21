@@ -53,6 +53,7 @@ export default {
     job_pipeline_setup_unavailable: "Pipeline-Definitionen konnten nicht geladen werden. Bitte Backend-Schema und Datenübernahme prüfen.",
     job_pipeline_context_required: "Einige Jobs gehören zu mehreren Pipelines. Pipeline-Aktionen sind hier für diese Jobs gesperrt, da die Zuordnung nicht eindeutig ist.",
     job_pipeline_assignment_missing: "Für einige Job-Verknüpfungen fehlt eine Pipeline-Zuordnung. Bitte datajobs_edges und datajobs_pipelines prüfen.",
+    job_pipeline_no_description: "Keine Beschreibung",
     job_restart_step_once: "Nur diesen Schritt einmal neu ausführen (keine Wiederaufnahme der Pipeline)",
     job_history_plan_reuse: "Vorhandenes Ergebnis wiederverwenden",
     job_history_nothing_to_resume: "Für diesen Lauf ist keine Wiederaufnahme vorgesehen.",

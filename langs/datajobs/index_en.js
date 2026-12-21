@@ -53,6 +53,7 @@ export default {
     job_pipeline_setup_unavailable: "Pipeline definitions could not be loaded. Check the backend schema and data migration.",
     job_pipeline_context_required: "Some jobs belong to multiple pipelines. Pipeline actions for these jobs are unavailable here because ownership is ambiguous.",
     job_pipeline_assignment_missing: "Some job edges have no pipeline assignment. Check datajobs_edges and datajobs_pipelines.",
+    job_pipeline_no_description: "No description",
     job_restart_step_once: "Run only this step once again (does not resume the pipeline)",
     job_history_plan_reuse: "Reuse existing result",
     job_history_nothing_to_resume: "There is nothing to resume for this run.",

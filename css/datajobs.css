@@ -47,3 +47,12 @@
     border-top: 1.5px solid currentColor;
     transform: rotate(-45deg);
 }
+
+.job-pipeline [attrname="name"] {
+    font-weight: bold;
+}
+
+.job-pipeline-no-description {
+    color: #bbb;
+    font-style: italic;
+}

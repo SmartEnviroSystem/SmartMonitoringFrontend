@@ -1,9 +1,8 @@
 import ViewHandler from '/SWAC/swac/ViewHandler.js';
 import {settings, loadObjectJobs, sessionKey, readJSON} from '../datajobs/effects.js';
-import {createHistoryLoader} from '../datajobs/jobhistory.js';
 import {badge} from '../datajobs/effectview.js';
 import {ensureJobViewAvailable} from '../datajobs/jobavailability.js';
-import {createJobList, lastOutcome} from '../datajobs/joblist.js';
+import {createJobList, lastOutcome, pipelineHistory} from '../datajobs/joblist.js';
 
 const text = key => window.swac.lang.getTranslationForId(key);
 
@@ -93,35 +92,6 @@ async function mountTable(host, collection, objectId, shared) {
 function dateLabel(value) {
     const date = new Date(value ?? NaN);
     return Number.isFinite(+date) ? date.toLocaleString(window.swac.lang.activeLang) : '';
-}
-
-async function previousRun(history, chain, pending) {
-    const logs = await history.loadLogs('chainid', chain, 100);
-    const last = logs.find(log => log.chainrunid && !pending.includes(log.chainrunid));
-    if (!last) return logs.length >= 100 ? null : {label: 'object_jobs_no_run'};
-    const steps = await history.loadLogs('chainrunid', last.chainrunid, 1000);
-    if (!steps.length || steps.length >= 1000) return null;
-    const results = steps.filter(step => step.runstate !== 'skipped').map(lastOutcome);
-    const label = results.includes('failed') ? 'job_result_error'
-        : results.length && results.every(result => result === 'ok') ? 'job_result_success' : 'job_status_unknown';
-    return {label, id: last.chainrunid, ts: last.ts};
-}
-
-// Share a history lookup across all visible members. A changed queue or active
-// run invalidates the snapshot immediately, even before the next log refresh.
-function pipelineHistory(shared, storage, chain, snapshot) {
-    const pending = [snapshot.currentRun, ...(snapshot.waitingRuns || [])]
-        .filter(Boolean).map(run => run.chainrunid);
-    const key = JSON.stringify([storage, chain]);
-    const signature = JSON.stringify(pending);
-    let entry = shared.histories.get(key);
-    if (!entry || entry.signature !== signature || Date.now() >= entry.expires) {
-        const history = createHistoryLoader({...shared.context, storage, text});
-        entry = {signature, expires: Date.now() + 30000,
-            result: previousRun(history, chain, pending).catch(() => null)};
-        shared.histories.set(key, entry);
-    }
-    return entry.result;
 }
 
 function renderPipelines(host, pipelines, storage, shared) {
