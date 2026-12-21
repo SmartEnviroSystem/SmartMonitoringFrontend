@@ -79,6 +79,20 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
         logs.map(log => [log.step, names(log.datajob_id), log.ts, status(log), formatDuration(log.durationms),
             resultMessage(log) || '-', snapshot(log)]));
 
+    // Runs are listed by their latest log entry. Days and times stay as they are in the log.
+    const runKey = log => log.chainrunid || 'legacy:' + log.id;
+    const listed = (run, logs) => logs.find(log => runKey(log) === runKey(run));
+    const day = (ts, options) => new Date(ts.slice(0, 10)).toLocaleDateString(undefined, {...options, timeZone: 'UTC'});
+    const clock = (ts, logs) => {
+        const sameSecond = new Set(logs.filter(log => log.ts?.slice(0, 19) === ts.slice(0, 19)
+            && listed(log, logs) === log).map(runKey));
+        return ts.slice(11, sameSecond.size > 1 ? undefined : 19);
+    };
+    const sourceLabel = (source, run, logs) => {
+        const [from, to] = [source, run].map(log => listed(log, logs)?.ts || log.ts);
+        return (from.slice(0, 10) === to.slice(0, 10) ? '' : day(from) + ', ') + clock(from, logs);
+    };
+
     const analyse = (group, pipeline, logs) => {
         const runs = [...group].sort(byStep);
         const edges = pipelineEdges(pipeline);
@@ -92,19 +106,20 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
             ?? (done.every(log => lastOutcome(log) === 'ok') ? done.at(-1) : null);
         const missing = levels.flatMap(level => [...level]).filter(([id, log]) =>
             (!log || resultState(log) === 'skipped') && !onlyOnError.has(id)).map(([id]) => id);
+        const source = origin && logs.find(log => log.runid === origin);
         const branched = failed.filter(log => errorPathStarts(log, done, edges).length);
         const starts = branched.flatMap(log => errorPathStarts(log, done, edges));
         return {runs, missing, origin, branched,
             errorPath: done.filter(log => starts.some(start => log === start || follows(log, start, runs))),
             levels: levels.map(level => [...level].filter(([, log]) => log && resultState(log) !== 'skipped'))
                 .filter(level => level.length),
-            source: origin && logs.find(log => log.runid === origin),
+            source, sourceLabel: source ? sourceLabel(source, runs[0], logs) : origin,
             partial: !origin && Number(runs[0].step ?? 0) > 0, active, done, failed, last};
     };
     // One line per run: start or replay, the jobs in their order, the outcome.
     const path = run => {
         const line = node('span');
-        line.append(node('span', run.origin ? text('job_path_replay') + ' ' + (run.source?.ts || run.origin)
+        line.append(node('span', run.origin ? text('job_path_replay') + ' ' + run.sourceLabel
             : run.partial ? '…' : text('job_path_start'), 'uk-text-muted'));
         // Long chains start with one entry for all successful jobs except the last of them.
         const open = run.levels.findIndex(level => level.some(([, log]) => lastOutcome(log) !== 'ok'));
@@ -145,7 +160,7 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
         const quote = ids => [...new Set(ids.map(String))].map(id => '"' + names(id) + '"').join(', ');
         const jobs = logs => quote(logs.map(log => log.datajob_id));
         const say = (key, job = '') => text('job_run_text_' + key).replace('{job}', () => job)
-            .replace('{run}', () => run.source?.ts || run.origin);
+            .replace('{run}', () => run.sourceLabel);
         const [first] = run.failed;
         const sentences = [];
         if (run.origin) sentences.push(say('replay', jobs(run.runs.slice(0, 1))));
@@ -214,15 +229,22 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
                 + (logs.length ? 'limit' : 'empty')));
             const groups = new Map();
             for (const log of logs) {
-                const key = log.chainrunid || 'legacy:' + log.id;
+                const key = runKey(log);
                 if (!groups.has(key)) groups.set(key, []);
                 groups.get(key).push(log);
             }
+            let lastDay;
             for (const group of groups.values()) {
                 const log = group[0];
+                if (log.ts && log.ts.slice(0, 10) !== lastDay) {
+                    lastDay = log.ts.slice(0, 10);
+                    host.appendChild(node('div', null, 'uk-heading-line uk-text-center uk-text-small uk-margin'))
+                        .appendChild(node('span', day(log.ts, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'})));
+                }
                 const details = host.appendChild(node('details', null, 'uk-margin-small'));
                 const run = log.chainrunid || text('job_history_legacy');
-                const summary = details.appendChild(node('summary', (log.ts || '-') + ' - ' + (pipeline ? '' : run)));
+                const summary = details.appendChild(node('summary',
+                    (log.ts ? clock(log.ts, logs) : '-') + ' - ' + (pipeline ? '' : run)));
                 if (pipeline) {
                     summary.title = run;
                     summary.append(path(analyse(group, pipeline, logs)));
