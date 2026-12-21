@@ -5,8 +5,9 @@ import {ensureJobViewAvailable} from './jobavailability.js';
 import {enabled, jobOf, pipelineMembers, pipelinesForJob, normalizeJobStates} from './jobruntime.js';
 import {createJobHistory, createHistoryLoader, formatDuration, errorDescription} from './jobhistory.js';
 
-// UIkit has no stop icon.
+// UIkit has no stop icon and no list of past runs.
 UIkit.icon.add('stop', '<svg width="20" height="20" viewBox="0 0 20 20"><rect fill="none" stroke="#000" x="5.5" y="5.5" width="9" height="9"/></svg>');
+UIkit.icon.add('job-history', '<svg width="20" height="20" viewBox="0 0 20 20"><path fill="none" stroke="#000" d="M3.5,4.5 H16.5 M3.5,9.5 H8 M3.5,14.5 H7"/><circle fill="none" stroke="#000" cx="13" cy="12.5" r="4.5"/><polyline fill="none" stroke="#000" points="13,9.8 13,12.7 15,13.8"/></svg>');
 
 // Keep the full table and its filters in the object tab. Only rebuild the
 // tables when the set of linked jobs changes, not on every status update.
@@ -291,7 +292,7 @@ export async function createJobList(container, {
                 id: 'TableActions', active: true,
                 actions: [
                     {
-                        id: container.id + '_show', icon: 'history',
+                        id: container.id + '_show', icon: 'job-history',
                         get title() { return text('job_show_histoy'); },
                         visible: record => !record.pipeline,
                         onClick: show
