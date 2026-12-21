@@ -5,6 +5,9 @@ import {ensureJobViewAvailable} from './jobavailability.js';
 import {enabled, jobOf, pipelineMembers, pipelinesForJob, normalizeJobStates} from './jobruntime.js';
 import {createJobHistory, createHistoryLoader, formatDuration, errorDescription} from './jobhistory.js';
 
+// UIkit has no stop icon.
+UIkit.icon.add('stop', '<svg width="20" height="20" viewBox="0 0 20 20"><rect fill="none" stroke="#000" x="5.5" y="5.5" width="9" height="9"/></svg>');
+
 // Keep the full table and its filters in the object tab. Only rebuild the
 // tables when the set of linked jobs changes, not on every status update.
 export async function createObjectJobLists(container, objectId) {
@@ -301,7 +304,7 @@ export async function createJobList(container, {
                         onClick: start
                     },
                     {
-                        id: container.id + '_startPipeline', icon: 'git-branch',
+                        id: container.id + '_startPipeline', icon: pipelineRows ? 'play' : 'git-branch',
                         get title() { return text('job_start_pipeline'); },
                         visible: showStartPipeline,
                         disabled: record => !canStartPipeline(record),
@@ -315,14 +318,14 @@ export async function createJobList(container, {
                         onClick: record => execute('startOnce', record, canReplay)
                     },
                     {
-                        id: container.id + '_stopJob', icon: 'ban',
+                        id: container.id + '_stopJob', icon: 'stop',
                         get title() { return text('job_stop'); },
                         visible: showStop,
                         disabled: record => busy.has(String(record.id)) || !canStop(record),
                         onClick: record => execute('stop', record, canStop)
                     },
                     {
-                        id: container.id + '_stopPipeline', icon: 'minus-circle',
+                        id: container.id + '_stopPipeline', icon: pipelineRows ? 'stop' : 'minus-circle',
                         get title() { return text('job_stop_pipeline'); },
                         visible: showStopPipeline,
                         disabled: record => busy.has(String(record.id)) || !canStopPipeline(record),
