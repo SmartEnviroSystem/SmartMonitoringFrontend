@@ -17,32 +17,15 @@
     background-color: #1e87f0;
 }
 
-.job-effect-write {
+.job-effect-reversible {
     background-color: #32d296;
 }
 
-.job-effect-delete {
+.job-effect-irreversible {
     background-color: #f0506e;
 }
 
-.job-effect-mark {
-    background-color: #faa05a;
-}
-
-.job-effect-send {
-    background-color: #783da6;
-}
-
-.job-effect-file {
-    background-color: #f8f8f8;
-    color: #333 !important;
-}
-
-.job-effect-exec {
-    background-color: #222;
-}
-
-.job-effect-other {
+.job-effect-unknown {
     background-color: #f8f8f8;
     color: #333 !important;
 }

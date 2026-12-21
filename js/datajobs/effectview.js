@@ -39,9 +39,10 @@ function resource(effect) {
 export function badge(effect, compact = false) {
     const type = effectType(effect);
     const icon = icons.get(type) || 'link';
-    const node = element('span', '', 'uk-badge uk-margin-small-right job-effect job-effect-' + type);
+    const node = element('span', '', 'uk-badge uk-margin-small-right job-effect job-effect-' + (effect.category || 'unknown'));
     const origin = effect.external ? 'external' : effect.key ? 'automatic' : 'unresolved';
-    node.title = [label(effect), resource(effect), text(origin)].join(' - ');
+    node.title = [label(effect), ...(effect.category && effect.category !== 'read' ? [text(effect.category)] : []),
+        resource(effect), text(origin)].join(' - ');
     node.setAttribute('aria-label', node.title);
     const symbol = element('span');
     symbol.setAttribute('uk-icon', 'icon: ' + icon + '; ratio: 0.75');

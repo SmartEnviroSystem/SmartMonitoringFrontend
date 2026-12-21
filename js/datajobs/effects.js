@@ -65,18 +65,21 @@ const resources = new Map([
     ['command', 'command'], ['file_path', 'document']
 ]);
 
+const categories = new Set(['read', 'reversible', 'irreversible']);
+
 function normalize(raw) {
     const external = !['collection', 'smartdataurl', 'storage'].some(key => key in raw)
         && raw.param !== 'collection';
     const kind = name(raw.kind) || 'unknown';
+    const category = categories.has(raw.category) ? raw.category : null;
     // Never retain param values, command lines, endpoints or backend diagnostics.
     if (external) {
         const unbound = raw.param === 'syncedField' || raw.param === 'sensor_table';
-        return {kind, external: !unbound, resource: resources.get(raw.param)};
+        return {kind, category, external: !unbound, resource: resources.get(raw.param)};
     }
     const target = {smartdataurl: instance(raw.smartdataurl),
         storage: name(raw.storage), collection: name(raw.collection)};
-    return {kind, external, ...target, key: targetKey(target)};
+    return {kind, category, external, ...target, key: targetKey(target)};
 }
 
 export function buildIndex(list, storage) {

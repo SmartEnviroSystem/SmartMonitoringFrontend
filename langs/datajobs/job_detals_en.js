@@ -7,6 +7,8 @@ export default {
     job_effect_file: "Create file",
     job_effect_exec: "Run command",
     job_effect_other: "Other access",
+    job_effect_reversible: "Reversible",
+    job_effect_irreversible: "Irreversible",
     job_effect_resource: "Resource",
     job_effect_field: "Data field",
     job_effect_sensor: "Sensor table",

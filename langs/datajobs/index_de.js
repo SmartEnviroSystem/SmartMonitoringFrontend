@@ -22,6 +22,8 @@ export default {
     job_effect_file: "Datei erstellen",
     job_effect_exec: "Befehl ausführen",
     job_effect_other: "Sonstiger Zugriff",
+    job_effect_reversible: "Umkehrbar",
+    job_effect_irreversible: "Nicht umkehrbar",
     job_effect_resource: "Ressource",
     job_effect_field: "Datenfeld",
     job_effect_sensor: "Sensortabelle",
