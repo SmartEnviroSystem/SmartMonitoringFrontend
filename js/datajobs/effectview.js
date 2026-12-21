@@ -1,5 +1,5 @@
 import {instance, invalidateEffects, sessionKey, loadEffects, loadObjectTargets, readJSON, settings} from './effects.js';
-import {enabled} from './jobruntime.js';
+import {enabled, jobOf} from './jobruntime.js';
 
 const icons = new Map([
     ['read', 'eye'],
@@ -219,7 +219,7 @@ export function mountList(container, context, rows, onLanguageChange) {
         const cell = row.querySelector('[attrname="job_effects"]');
         if (!cell || painted.has(cell)) return;
         painted.add(cell);
-        const id = String(row.swac_dataset.id);
+        const id = String(jobOf(row).id);
         const job = result?.jobs.get(id);
         const link = row.querySelector('a[href*="job_detals"]');
         if (link) link.href = jobUrl(id, context.storage);

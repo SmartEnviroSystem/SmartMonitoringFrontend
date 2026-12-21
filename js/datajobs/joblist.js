@@ -2,7 +2,7 @@ import {settings, loadObjectJobs} from './effects.js';
 import {mountList, observe, paintObjectEffects, paintReuse, text as effectText} from './effectview.js';
 import ViewHandler from '/SWAC/swac/ViewHandler.js';
 import {ensureJobViewAvailable} from './jobavailability.js';
-import {enabled, pipelineMembers, pipelinesForJob, normalizeJobStates} from './jobruntime.js';
+import {enabled, jobOf, pipelineMembers, pipelinesForJob, normalizeJobStates} from './jobruntime.js';
 import {createJobHistory, createHistoryLoader, formatDuration, errorDescription} from './jobhistory.js';
 
 // Keep the full table and its filters in the object tab. Only rebuild the
@@ -115,7 +115,6 @@ export async function createJobList(container, {
     const message = container.querySelector('[data-joblist="message"]');
     // Only the plain list gives each pipeline its own row above its jobs.
     const pipelineRows = relations === undefined && !cards && !linkedTable;
-    const rowTemplate = list.querySelector('tr.swac_repeatForSet').cloneNode(true);
     const pipelineViews = [];
     const pipelineRuns = new Map();
     const histories = new Map();
@@ -193,8 +192,7 @@ export async function createJobList(container, {
     }
 
     const pipelineRowId = pipeline => 'pipeline-' + pipeline.id;
-    const startJob = pipeline => rows().find(row =>
-        String(row.swac_dataset.id) === String(pipeline.startjob_id))?.swac_dataset;
+    const startJob = pipeline => rows().map(jobOf).find(job => String(job.id) === String(pipeline.startjob_id));
     function rootPipeline(record) {
         if (pipelineRows) return record.pipeline ?? null;
         const pipeline = pipelineFor(record);
@@ -236,7 +234,7 @@ export async function createJobList(container, {
     function canStopPipeline(record) {
         if (!showStopPipeline(record)) return false;
         const ids = pipelineMembers(rootPipeline(record), allEdges);
-        return rows().every(row => !ids.has(String(row.swac_dataset.id)) || stoppable(row.swac_dataset));
+        return rows().every(row => !ids.has(String(jobOf(row).id)) || stoppable(jobOf(row)));
     }
     async function start(record) {
         const id = String(record.id);
@@ -267,7 +265,7 @@ export async function createJobList(container, {
     const showHistory = createJobHistory(history, {
         text, resultState, resultLabel, lastOutcome,
         resultMessage: log => resultMessage(log, text),
-        names: id => rows().find(row => String(row.swac_dataset.id) === String(id))?.swac_dataset.name || '#' + id,
+        names: id => rows().map(jobOf).find(job => String(job.id) === String(id))?.name || '#' + id,
         ...historyLoader
     });
     window[list.id + '_options'] = {
@@ -284,7 +282,7 @@ export async function createJobList(container, {
                     allEdges = edges;
                     return edges;
                 }} : {relations}),
-                expandWhen: set => current(set.record ?? set)?.state === 'running'
+                expandWhen: set => current(set.job ?? set)?.state === 'running'
             }],
             ['TableActions', {
                 id: 'TableActions', active: true,
@@ -335,6 +333,14 @@ export async function createJobList(container, {
         ])
     };
 
+    // Further rows of a shared job act on the job itself.
+    for (const action of window[list.id + '_options'].plugins.get('TableActions').actions) {
+        for (const key of ['visible', 'disabled', 'onClick']) {
+            const call = action[key];
+            if (call) action[key] = set => call(set.job ?? set);
+        }
+    }
+
     if (cards) {
         // Keep Present and TableActions, but let the object group its own rows.
         const plugins = window[list.id + '_options'].plugins;
@@ -351,12 +357,12 @@ export async function createJobList(container, {
     if (pipelineRows) addPipelineRows();
     window.swac.lang.translateAll(container);
     if (cards) {
-        for (const row of rows()) cards.mount(row, row.swac_dataset);
+        for (const row of rows()) cards.mount(row, jobOf(row));
     } else if (linkedTable) {
         view.refreshJobEffects = () => {
             renderHeaders();
             for (const row of rows()) {
-                const link = linkedTable.links.get(String(row.swac_dataset.id));
+                const link = linkedTable.links.get(String(jobOf(row).id));
                 if (link) paintObjectEffects(row, link, storage);
             }
             view.getPlugin('TableHierarchy').swac_comp.filter();
@@ -424,7 +430,7 @@ export async function createJobList(container, {
         logError = '';
         try {
             const body = await (cards ? cards.states(() => request('states')) : request('states'));
-            const definitions = rows().map(row => row.swac_dataset);
+            const definitions = rows().map(jobOf);
             const next = normalizeJobStates(body, definitions, pipelines, allEdges);
             standaloneStates = new Map(body.jobs.map(job => [String(job.id), job.state]));
             pipelineStates = new Map(body.pipelines.map(pipeline => [String(pipeline.chainid), pipeline]));
@@ -466,57 +472,23 @@ export async function createJobList(container, {
     // A job belongs to every pipeline whose edges use it. It keeps its own row in
     // the first one and gets a further row for the same record in each other one.
     function addPipelineRows() {
-        const body = rows()[0]?.parentElement;
-        if (!body) return;
-        const records = new Map(rows().map(row => [String(row.swac_dataset.id), row.swac_dataset]));
-        const hierarchy = view.getPlugin('TableHierarchy').swac_comp;
-        const actions = view.getPlugin('TableActions').swac_comp;
+        const records = new Map(rows().map(row => [String(jobOf(row).id), jobOf(row)]));
+        const sets = [];
         const placed = new Set();
         const shown = new Set();
         const relations = [];
-        const mount = (id, record) => {
-            const row = rowTemplate.cloneNode(true);
-            row.classList.replace('swac_repeatForSet', 'swac_repeatedForSet');
-            row.querySelector('[attrname="name"]').textContent = record.name || '#' + record.id;
-            row.swac_dataset = record;
-            body.append(row);
-            actions.afterAddSet(record, [row]);
-            hierarchy.afterAddSet({id, record}, [row]);
-            return row;
-        };
         for (const pipeline of pipelines) {
             const start = String(pipeline.startjob_id);
             if (!records.has(start)) continue;
             shown.add(String(pipeline.id));
             const record = {id: pipelineRowId(pipeline), name: pipeline.name || '#' + pipeline.id, pipeline};
-            const row = mount(record.id, record);
-            const link = row.querySelector('a');
-            const icon = document.createElement('span');
-            icon.setAttribute('uk-icon', 'icon: git-branch; ratio: 0.9');
-            icon.setAttribute('role', 'img');
-            icon.setAttribute('aria-label', 'Pipeline');
-            icon.title = 'Pipeline';
-            row.classList.add('job-pipeline');
-            link.replaceWith(icon, ' ', ...link.childNodes);
-            const description = document.createElement('div');
-            description.className = 'uk-text-meta';
-            description.textContent = pipeline.desc || text('job_pipeline_no_description');
-            if (!pipeline.desc) {
-                description.classList.add('job-pipeline-no-description');
-                description.setAttribute('swac_lang', 'job_pipeline_no_description');
-            }
-            icon.parentElement.append(description);
-            row.querySelector('[attrname="job_effects"]').textContent = '';
-            row.querySelector('[attrname="job_last_duration"]').textContent = '';
-            pipelineViews.push({row, record});
+            sets.push(record);
             const ids = new Map();
             for (const id of pipelineMembers(pipeline, allEdges)) {
-                if (!records.has(id)) continue;
+                const job = records.get(id);
+                if (!job) continue;
                 const key = placed.has(id) ? record.id + '-' + id : id;
-                if (key !== id) {
-                    const copy = mount(key, records.get(id)).querySelector('a');
-                    copy.href = '../datajobs/job_detals.html?' + new URLSearchParams({id, storage});
-                }
+                if (key !== id) sets.push({id: key, name: job.name, job});
                 placed.add(id);
                 ids.set(id, key);
             }
@@ -531,7 +503,28 @@ export async function createJobList(container, {
         // Edges without a pipeline still group jobs that no pipeline uses.
         relations.push(...allEdges.filter(edge => !shown.has(String(edge.chainid))
             && !placed.has(String(edge.parentId)) && !placed.has(String(edge.childId))));
-        hierarchy.setRelations(relations);
+        // SWAC only creates rows for sets of the main source, others count as child sets.
+        view.addData(view.options.mainSource, sets);
+        for (const row of list.querySelectorAll('tr.swac_repeatedForSet'))
+            if (row.swac_dataset?.pipeline) mountPipelineRow(row, row.swac_dataset);
+        view.getPlugin('TableHierarchy').swac_comp.setRelations(relations);
+    }
+    function mountPipelineRow(row, record) {
+        const {desc} = record.pipeline;
+        const link = row.querySelector('a');
+        const description = row.querySelector('[data-job-description]');
+        row.classList.add('job-pipeline');
+        row.querySelector('[data-job-pipeline]').hidden = false;
+        link.replaceWith(...link.childNodes);
+        description.hidden = false;
+        description.textContent = desc || text('job_pipeline_no_description');
+        if (!desc) {
+            description.classList.add('job-pipeline-no-description');
+            description.setAttribute('swac_lang', 'job_pipeline_no_description');
+        }
+        row.querySelector('[attrname="job_effects"]').textContent = '';
+        row.querySelector('[attrname="job_last_duration"]').textContent = '';
+        pipelineViews.push({row, record});
     }
     function loadPipelineRun(pipeline) {
         const id = String(pipeline.id);
@@ -584,11 +577,11 @@ export async function createJobList(container, {
         renderHeaders();
         pipelineViews.forEach(renderPipelineRow);
         for (const row of rows()) {
-            const info = current(row.swac_dataset);
-            if (cards) cards.update(row, info, memberships(row.swac_dataset).map(pipeline => ({
+            const info = current(jobOf(row));
+            if (cards) cards.update(row, info, memberships(jobOf(row)).map(pipeline => ({
                 pipeline, snapshot: pipelineStates.get(String(pipeline.id))
             })));
-            const waiting = !!waitingSingleJob(row.swac_dataset);
+            const waiting = !!waitingSingleJob(jobOf(row));
             for (const [action, key] of [
                 ['play', waiting ? 'job_start_waiting_title' : 'job_start'],
                 ['startPipeline', 'job_start_pipeline'],
@@ -603,7 +596,7 @@ export async function createJobList(container, {
                 if (button.getAttribute('aria-label') !== title) button.setAttribute('aria-label', title);
             }
             const outcome = lastOutcome(info?.log);
-            const actionFailure = actionErrors.get(String(row.swac_dataset.id));
+            const actionFailure = actionErrors.get(String(jobOf(row).id));
             const result = actionFailure
                 ? {label: 'job_result_error', tone: 'danger'}
                 : outcome === 'ok'
@@ -611,16 +604,16 @@ export async function createJobList(container, {
                 : outcome === 'failed'
                     ? {label: resultLabel(info.log), tone: 'danger'}
                     : {label: 'job_result_unknown', tone: 'neutral'};
-            const status = !active(info?.state) && stoppedByAction.has(String(row.swac_dataset.id))
+            const status = !active(info?.state) && stoppedByAction.has(String(jobOf(row).id))
                 ? {label: 'job_status_stopped', tone: 'neutral'}
                 : info?.state === 'running'
                 ? {label: 'job_status_running', tone: 'warning'}
                 : info?.state === 'waiting'
                     ? {label: 'job_status_waiting', tone: 'neutral'}
-                    : [false, 'false', 0].includes(row.swac_dataset.active)
+                    : [false, 'false', 0].includes(jobOf(row).active)
                         ? {label: 'job_status_disabled', tone: 'neutral'}
                         : info?.state === 'stopped'
-                            ? {label: [true, 'true', 1].includes(row.swac_dataset.active)
+                            ? {label: [true, 'true', 1].includes(jobOf(row).active)
                                 ? 'job_status_ready' : 'job_status_stopped', tone: 'neutral'}
                             : {label: 'job_status_unknown', tone: 'neutral'};
             badge(row.querySelector('[attrname="job_status"]'), status,
@@ -628,7 +621,7 @@ export async function createJobList(container, {
             badge(row.querySelector('[attrname="job_last_result"]'), result, resultMessage(info?.log, text));
             const reuse = row.querySelector('[data-job-reuse]');
             update(reuse, 'hidden', result.label !== 'job_result_success');
-            paintReuse(reuse, row.swac_dataset.reusable);
+            paintReuse(reuse, jobOf(row).reusable);
             if (actionFailure) {
                 update(row.querySelector('[attrname="job_last_result"]'), 'textContent',
                     text('job_result_error') + ': ' + actionFailure);
@@ -636,11 +629,11 @@ export async function createJobList(container, {
             }
             update(row.querySelector('[attrname="job_last_duration"]'), 'textContent', formatDuration(info?.log?.durationms));
             // The pipeline row reports failures and progress of its jobs.
-            const isRoot = !parents(row.swac_dataset.id).length
-                && !(pipelineRows && memberships(row.swac_dataset).length);
+            const isRoot = !parents(jobOf(row).id).length
+                && !(pipelineRows && memberships(jobOf(row)).length);
             const rootTime = Date.parse(info?.log?.ts);
             const chainrunid = info?.chainrunid || info?.log?.chainrunid;
-            const failedChild = isRoot && hasDescendant(row.swac_dataset, child =>
+            const failedChild = isRoot && hasDescendant(jobOf(row), child =>
                 child?.logCurrent && !active(child.state) && lastOutcome(child.log) === 'failed'
                 && (chainrunid ? child.log?.chainrunid === chainrunid
                     : !Number.isFinite(rootTime) || Date.parse(child.log?.ts) >= rootTime));
@@ -650,13 +643,13 @@ export async function createJobList(container, {
             if (warning.getAttribute('aria-label') !== text('job_chain_child_failed'))
                 warning.setAttribute('aria-label', text('job_chain_child_failed'));
             update(row.querySelector('[data-job-running]'), 'hidden',
-                info?.state !== 'running' && !(isRoot && hasRunningDescendant(row.swac_dataset)));
+                info?.state !== 'running' && !(isRoot && hasRunningDescendant(jobOf(row))));
         }
         if (!cards) view.getPlugin('TableHierarchy').swac_comp.render();
         view.getPlugin('TableActions').swac_comp.refresh();
         update(message, 'textContent', [topologyError && text(topologyError),
-            !pipelineRows && rows().some(row => memberships(row.swac_dataset).length > 1) && text('job_pipeline_context_required'),
-            rows().some(row => hasEdges(row.swac_dataset) && !memberships(row.swac_dataset).length)
+            !pipelineRows && rows().some(row => memberships(jobOf(row)).length > 1) && text('job_pipeline_context_required'),
+            rows().some(row => hasEdges(jobOf(row)) && !memberships(jobOf(row)).length)
                 && text('job_pipeline_assignment_missing'),
             stateError, logError, actionError].filter(Boolean).join(' '));
         update(message, 'hidden', !message.textContent);

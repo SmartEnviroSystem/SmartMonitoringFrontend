@@ -12,7 +12,11 @@
         </thead>
         <tbody>
             <tr class="swac_repeatForSet">
-                <td><a href="../datajobs/job_detals.html?id={id}"><span attrname="name">{name}</span></a></td>
+                <td>
+                    <span data-job-pipeline uk-icon="icon: git-branch; ratio: 0.9" role="img" aria-label="Pipeline" title="Pipeline" hidden></span>
+                    <a href="../datajobs/job_detals.html?id={id}"><span attrname="name">{name}</span></a>
+                    <div data-job-description class="uk-text-meta" hidden></div>
+                </td>
                 <td><span attrname="job_effects">-</span></td>
                 <td>
                     <span data-job-chain-warning class="uk-badge uk-label-danger" role="img" hidden>
