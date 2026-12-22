@@ -31,17 +31,23 @@
 }
 
 .job-reuse {
+    display: inline-block;
     position: relative;
+    width: 18px;
+    height: 18px;
+    vertical-align: middle;
 }
 
 .job-reuse::before {
     content: "";
-    display: inline-block;
-    width: 18px;
-    height: 18px;
-    vertical-align: middle;
+    display: block;
+    height: 100%;
     background-color: currentColor;
     mask: url("../files/icons/recycle.svg") center / contain no-repeat;
+}
+
+.job-reuse[data-job-reuse="allowed"] {
+    color: #32d296;
 }
 
 .job-reuse[data-job-reuse="automatic"] {
@@ -53,7 +59,8 @@
     position: absolute;
     left: -2px;
     right: -2px;
-    top: 50%;
+    /* The arrows are centred at 13 of 24 in the icon. */
+    top: calc(100% * 13 / 24 - .75px);
     border-top: 1.5px solid currentColor;
     transform: rotate(-45deg);
 }
