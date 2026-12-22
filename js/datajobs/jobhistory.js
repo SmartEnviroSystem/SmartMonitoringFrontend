@@ -74,9 +74,14 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
             ? 'uk-label-success' : state === 'running' ? 'uk-label-warning' : 'uk-background-muted uk-text-emphasis';
         return node('span', text(label), 'uk-badge ' + tone);
     };
+    const time = ({ts}) => {
+        const element = node('span', ts?.slice(11, 19) || '-');
+        if (ts) element.title = ts;
+        return element;
+    };
     const renderLogs = logs => table(['job_history_step', 'job_column_name', 'job_history_time',
         'job_column_status', 'job_column_last_duration', 'job_history_error', 'job_history_details'],
-        logs.map(log => [log.step, names(log.datajob_id), log.ts, status(log), formatDuration(log.durationms),
+        logs.map(log => [log.step, names(log.datajob_id), time(log), status(log), formatDuration(log.durationms),
             resultMessage(log) || '-', snapshot(log)]));
 
     // Runs are listed by their latest log entry. Days and times stay as they are in the log.
@@ -156,6 +161,8 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
             : node('span', text('job_result_unknown'), 'uk-badge uk-background-muted uk-text-emphasis'));
         return line;
     };
+    const idLine = ids => node('p', ids.map(([key, id]) => text(key) + ': ' + (id ?? text('job_history_not_recorded')))
+        .join(' · '), 'uk-text-meta uk-margin-small');
     const describe = (run, pipeline) => {
         const quote = ids => [...new Set(ids.map(String))].map(id => '"' + names(id) + '"').join(', ');
         const jobs = logs => quote(logs.map(log => log.datajob_id));
@@ -185,9 +192,7 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
         const ids = [['job_history_run_id', run.runs[0].chainrunid], ['job_history_pipeline_id', pipeline.id]];
         if (run.origin) ids.push(['job_history_replay_origin', run.source?.chainrunid || run.origin]);
         const result = document.createDocumentFragment();
-        result.append(node('p', sentences.join(' '), 'uk-margin-small'),
-            node('p', ids.map(([key, id]) => text(key) + ': ' + (id ?? text('job_history_not_recorded'))).join(' · '),
-                'uk-text-meta uk-margin-small'));
+        result.append(node('p', sentences.join(' '), 'uk-margin-small'), idLine(ids));
         return result;
     };
 
@@ -254,12 +259,9 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
                 }
                 const details = host.appendChild(node('details', null, 'uk-margin-small'));
                 const run = log.chainrunid || text('job_history_legacy');
-                const summary = details.appendChild(node('summary',
-                    (log.ts ? clock(log.ts, logs) : '-') + ' - ' + (pipeline ? '' : run)));
-                if (pipeline) {
-                    summary.title = run;
-                    summary.append(path(analyse(group, pipeline, logs)));
-                }
+                const summary = details.appendChild(node('summary', (log.ts ? clock(log.ts, logs) : '-') + ' - '));
+                summary.title = run;
+                summary.append(pipeline ? path(analyse(group, pipeline, logs)) : status(log));
                 const content = details.appendChild(node('div'));
                 let loaded = false;
                 const loadRun = async () => {
@@ -272,7 +274,8 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
                         runs.sort(byStep);
                         content.replaceChildren(runs.length ? renderLogs(runs) : info('job_history_empty'));
                         if (pipeline && runs.length) content.prepend(describe(analyse(runs, pipeline, logs), pipeline));
-                        else if (log.chainrunid && runs.length) content.prepend(describeStart(log, runs));
+                        else if (!log.chainrunid) content.prepend(node('p', run, 'uk-text-meta uk-margin-small'));
+                        else if (runs.length) content.prepend(describeStart(log, runs), idLine([['job_history_run_id', run]]));
                         if (runs.length >= 1000) content.appendChild(info('job_history_steps_limit'));
                         if (log.chainrunid) {
                             const button = content.appendChild(node('button', text('job_history_preview'), 'uk-button uk-button-default uk-button-small'));
@@ -286,10 +289,6 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
                     }
                 };
                 details.addEventListener('toggle', () => { if (details.open) loadRun(); });
-                if (!pipeline && group === groups.values().next().value) {
-                    details.open = true;
-                    loadRun();
-                }
             }
         } catch (error) {
             if (current === generation)
