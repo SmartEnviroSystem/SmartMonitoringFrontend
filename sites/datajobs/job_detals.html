@@ -22,9 +22,21 @@
 <div id="translate" swa="Translator FROM ../../data/languages/translations.json"></div>
 
 <article>
-    <h1 class="uk-article-title">Job</h1>
+    <h1 class="uk-article-title" data-job="name">Job</h1>
+    <div class="uk-text-meta" data-job="desc"></div>
 
-    <div id="job_details" data-swa="Present FROM datajobs WHERE filter=id,eq,{{id}}"></div>
+    <div id="job_details" data-swa="Present FROM datajobs WHERE filter=id,eq,{{id}}" hidden>
+        <div class="swac_repeatForSet job-card">
+            <div class="job-step-details">
+                <dl class="job-step-wide">
+                    <div class="swac_repeatForValue" data-job-attribute="{attrName}">
+                        <dt swac_lang="{attrName}">{attrName}</dt>
+                        <dd>{*}</dd>
+                    </div>
+                </dl>
+            </div>
+        </div>
+    </div>
 </article>
 <div id="favs" swa="Favourites"></div>
 </body>

@@ -500,6 +500,14 @@
                             "active": false
                         },
                         {
+                            "id": 105,
+                            "name": "menu_object_jobs",
+                            "rfrom": "*",
+                            "rto": "object/jobs.html",
+                            "parent": 100,
+                            "active": true
+                        },
+                        {
                             "id": 200,
                             "name": "menu_objectmap",
                             "rfrom": "*",

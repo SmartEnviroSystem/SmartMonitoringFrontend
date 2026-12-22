@@ -1,0 +1,231 @@
+.object-jobs summary {
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    list-style: none;
+}
+
+.object-jobs summary::-webkit-details-marker {
+    display: none;
+}
+
+.object-jobs > summary > a {
+    margin-left: auto;
+    padding-left: 1rem;
+    text-align: right;
+}
+
+.object-jobs > summary > .uk-text-bold {
+    overflow-wrap: anywhere;
+}
+
+.object-jobs .job-toggle {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+}
+
+.object-jobs .object-chevron {
+    flex: none;
+    margin-right: .5rem;
+    transition: transform .2s ease;
+}
+
+.object-jobs[open] > summary > .object-chevron,
+.object-jobs details[open] > summary > .object-chevron,
+.object-jobs .job-toggle[aria-expanded="true"] > .object-chevron {
+    transform: rotate(90deg);
+}
+
+.object-card {
+    margin-top: 10px;
+    border: 1px solid #e5e5e5;
+    border-left: 4px solid #ccc;
+    border-radius: 4px;
+    background: #fff;
+}
+
+.object-card.object-jobs-failed {
+    border-left-color: #f0506e;
+}
+
+.object-card > summary {
+    padding: 10px 14px;
+}
+
+.object-card > summary:hover,
+.object-card[open] > summary {
+    background: #f8f8f8;
+}
+
+.object-card-body {
+    padding: 4px 14px 14px;
+    border-top: 1px solid #e5e5e5;
+}
+
+.job-cards > table,
+.job-cards > table > tbody {
+    display: block;
+    margin: 0;
+}
+
+/* One card per job: a line with its facts, the data below. */
+.job-cards > table > tbody > tr.swac_repeatedForSet {
+    display: grid;
+    grid-template-columns: minmax(0, 2.4fr) repeat(3, minmax(0, 1fr)) minmax(0, .9fr) minmax(0, 1.2fr) 166px;
+    align-items: center;
+    margin-top: 10px;
+    border: 1px solid #e5e5e5;
+    border-radius: 4px;
+    background: #fff;
+    cursor: pointer;
+}
+
+.job-cards > table > tbody > tr > td {
+    min-width: 0;
+    padding: 6px 14px;
+    overflow-wrap: anywhere;
+    white-space: normal !important;
+}
+
+.job-cards > table > tbody > tr.swac_repeatedForSet:is(:hover, :not(.job-collapsed)) {
+    background: #f8f8f8;
+}
+
+.job-cards .job-label {
+    display: block;
+    color: #999;
+    font-size: .75rem;
+}
+
+.job-cards td:has(> [data-job-chain-warning]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    align-items: center;
+    gap: 0 4px;
+}
+
+.job-cards td:has(> [data-job-chain-warning]) > .job-label {
+    flex: 0 0 100%;
+    order: -1;
+}
+
+.job-cards > table > tbody > tr > .swac_tableactions_cell {
+    grid-area: 1 / 7;
+}
+
+.job-cards > table > tbody > tr > .job-database {
+    grid-column: 1 / -1;
+    padding: 14px;
+    border-top: 1px solid #e5e5e5;
+    background: #fff;
+    cursor: auto;
+}
+
+.job-cards .job-database > .uk-text-meta {
+    margin-bottom: 10px;
+}
+
+.job-cards .job-database details + details {
+    margin-top: 1rem;
+}
+
+.job-database table {
+    margin: .5rem 0 0;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.job-database td {
+    max-width: 22rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.job-cards > table > tbody > tr.job-collapsed > .job-database {
+    display: none;
+}
+
+/* A pipeline is one card around the cards of its jobs. */
+.job-cards .job-pipeline-group {
+    margin-top: 10px;
+    padding: 0 12px 12px;
+    border: 1px solid #e5e5e5;
+    border-radius: 4px;
+    background: #f8f8f8;
+}
+
+.job-cards .job-pipeline-group > .job-pipeline-heading,
+.job-cards .job-pipeline-heading > td {
+    display: block;
+    border: 0;
+}
+
+.job-cards .job-pipeline-group > .job-pipeline-heading > td {
+    padding: 0;
+}
+
+.job-cards .job-pipeline-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0 14px;
+    align-items: center;
+    padding: 10px 2px 0;
+}
+
+.job-cards .job-pipeline-name {
+    color: #000;
+}
+
+.job-cards .job-pipeline-summary:not(:has(> .uk-text-meta)) > .job-pipeline-name {
+    grid-row: 1 / span 2;
+}
+
+.job-cards .job-pipeline-start {
+    grid-area: 1 / 3 / span 2;
+}
+
+.job-cards .job-pipeline-start:enabled svg {
+    color: #32d296;
+}
+
+.job-cards .job-pipeline-start:disabled {
+    opacity: .4;
+}
+
+.job-cards .job-pipeline-last {
+    grid-area: 1 / 2 / span 2;
+}
+
+@media (max-width: 959px) {
+    .job-cards > table > tbody > tr.swac_repeatedForSet {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .job-cards > table > tbody > tr > td:is(:first-child, .swac_tableactions_cell, :has(> [data-job-time])) {
+        grid-area: auto / 1 / auto / -1;
+    }
+
+    .job-cards > table > tbody > tr > :is(.swac_tableactions_cell, .job-database) {
+        order: 1;
+    }
+
+    .job-cards .job-pipeline-summary {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .job-cards .job-pipeline-summary:not(:has(> .uk-text-meta)) > .job-pipeline-name {
+        grid-row: 1;
+    }
+
+    .job-cards .job-pipeline-start {
+        grid-area: 1 / 2 / span 3;
+    }
+
+    .job-cards .job-pipeline-last {
+        grid-area: auto / 1;
+    }
+}
