@@ -272,6 +272,10 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
             .replace('{job}', () => '"' + names(parent?.datajob_id) + '"'), 'uk-margin-small');
     };
 
+    // The backend resumes a run at its first step in one of these states, however old the run is.
+    const resumable = log => log.chainrunid && log.runid
+        && ['failed', 'error', 'timeout', 'skipped'].includes(resultState(log));
+
     async function preview(chainrunid, button, target) {
         button.disabled = true;
         target.replaceChildren(info('job_history_loading'));
@@ -309,8 +313,8 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
             if (openRun && !logs.some(log => log.chainrunid === openRun))
                 logs.push(...(await loadLogs('chainrunid', openRun, 1000)).reverse());
             if (current !== generation) return;
-            host.replaceChildren(info((pipeline ? 'job_pipeline_history_' : 'job_history_')
-                + (logs.length ? 'limit' : 'empty')));
+            host.replaceChildren(...logs.length ? []
+                : [info(pipeline ? 'job_pipeline_history_empty' : 'job_history_empty')]);
             const groups = new Map();
             for (const log of logs) {
                 const key = runKey(log);
@@ -334,13 +338,23 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
                 summary.title = run;
                 summary.append(chevron(), node('span', log.ts ? clock(log.ts, logs) : '-', 'job-run-time'),
                     pipeline ? path(analysed) : jobPath(log, group, logs));
-                if (!pipeline && log.chainrunid && canOpenPipeline(log.chainid)) {
-                    const button = summary.appendChild(node('button', text('job_history_open_pipeline'),
-                        'uk-button uk-button-default uk-button-small job-run-open'));
+                const plan = node('div', null, 'job-run-plan');
+                const addButton = (key, action) => {
+                    const button = summary.appendChild(node('button', text(key),
+                        'uk-button uk-button-default uk-button-small job-run-button'));
                     button.type = 'button';
                     button.addEventListener('click', event => {
                         event.preventDefault();
-                        openPipeline(log.chainid, log.chainrunid);
+                        action(button);
+                    });
+                };
+                if (!pipeline && log.chainrunid && canOpenPipeline(log.chainid))
+                    addButton('job_history_open_pipeline', () => openPipeline(log.chainid, log.chainrunid));
+                if (pipeline && !analysed.active && group.some(resumable)) {
+                    addButton('job_history_preview', button => {
+                        if (details.open && plan.hasChildNodes()) return plan.replaceChildren();
+                        details.open = true;
+                        preview(log.chainrunid, button, plan);
                     });
                 }
                 const content = details.appendChild(node('div', null, 'job-run-content'));
@@ -358,16 +372,11 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
                         else if (!log.chainrunid) content.prepend(node('p', run, 'uk-text-meta uk-margin-small'));
                         else if (runs.length) content.prepend(describeStart(log, runs), idLine([['job_history_run_id', run]]));
                         if (runs.length >= 1000) content.appendChild(info('job_history_steps_limit'));
-                        if (pipeline && log.chainrunid) {
-                            const button = content.appendChild(node('button', text('job_history_preview'), 'uk-button uk-button-default uk-button-small'));
-                            button.type = 'button';
-                            const plan = content.appendChild(node('div'));
-                            button.addEventListener('click', () => preview(log.chainrunid, button, plan));
-                        }
                     } catch (error) {
                         loaded = false;
                         showError(content, error, loadRun);
                     }
+                    content.prepend(plan);
                 };
                 details.addEventListener('toggle', () => { if (details.open) loadRun(); });
                 if (openRun && log.chainrunid === openRun) {

@@ -163,7 +163,14 @@
     font-variant-numeric: tabular-nums;
 }
 
-.job-run-open {
+.job-run-plan:not(:empty) {
+    margin-bottom: 14px;
+    padding: 14px;
+    border-radius: 4px;
+    background: #f8f8f8;
+}
+
+.job-run-button {
     flex: none;
     margin-left: auto;
 }
