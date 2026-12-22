@@ -753,14 +753,11 @@ export async function createJobList(container, {
         const key = record.pipeline ? 'job_pipeline_history_title' : 'job_history_title';
         title.setAttribute('swac_lang', key);
         title.textContent = text(key);
-        const about = modal.querySelector('[data-joblist="history-pipeline"]');
-        about.hidden = !record.pipeline;
-        if (record.pipeline) {
-            about.firstElementChild.textContent = record.name;
-            const desc = record.pipeline.desc;
-            about.lastElementChild.textContent = typeof desc === 'string' ? desc.trim() : '';
-            about.lastElementChild.hidden = !about.lastElementChild.textContent;
-        }
+        const [name, description] = modal.querySelector('[data-joblist="history-about"]').children;
+        const {desc} = record.pipeline ?? record;
+        name.textContent = record.name;
+        description.textContent = typeof desc === 'string' ? desc.trim() : '';
+        description.hidden = !description.textContent;
         showHistory(record);
         UIkit.modal(modal).show();
     }
