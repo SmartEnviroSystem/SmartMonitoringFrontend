@@ -99,9 +99,9 @@ function renderPipelines(host, pipelines, storage, shared) {
     for (const {pipeline, snapshot, action} of pipelines) {
         const current = snapshot?.currentRun;
         const waiting = snapshot?.waitingRuns?.length || 0;
-        const panel = node('div', 'job-pipeline-summary uk-margin-small-top');
+        const panel = node('div', 'job-pipeline-summary');
         const heading = node('div', 'job-pipeline-name', 'Pipeline: ' + (pipeline.name || '#' + pipeline.id));
-        const play = node('button', 'uk-icon-button uk-margin-small-left job-pipeline-start');
+        const play = node('button', 'uk-icon-button job-pipeline-start');
         play.type = 'button';
         play.disabled = action.disabled;
         play.title = text('job_start_pipeline');
@@ -111,7 +111,6 @@ function renderPipelines(host, pipelines, storage, shared) {
         icon.setAttribute('aria-hidden', 'true');
         play.append(icon);
         play.addEventListener('click', action.start);
-        heading.append(play);
         panel.append(heading);
         if (typeof pipeline.desc === 'string' && pipeline.desc.trim())
             panel.append(node('div', 'uk-text-meta', pipeline.desc.trim()));
@@ -133,7 +132,7 @@ function renderPipelines(host, pipelines, storage, shared) {
         const label = text('object_jobs_last_run') || text('job_column_last_result');
         if (label) last.append(node('span', 'uk-text-meta', label + ': '));
         last.append(result);
-        panel.append(last);
+        panel.append(last, play);
         host.append(panel);
         if (!snapshot) continue;
         pipelineHistory(shared, storage, pipeline.id, snapshot).then(run => {
@@ -162,7 +161,9 @@ function groupCards(rows, memberships, edges, storage, shared, pipelineStart) {
     }
     const headings = [];
     for (const {pipelines, cards} of groups.values()) {
-        const body = cards[0].parentNode;
+        // Its own table body frames the pipeline with its jobs.
+        const body = node('tbody', 'job-pipeline-group');
+        cards[0].closest('table').append(body);
         const header = node('tr', 'job-pipeline-heading');
         const cell = header.insertCell();
         cell.colSpan = cards[0].cells.length;
@@ -212,6 +213,10 @@ function mountCard(row, record, link, object, storage, section, shared) {
         if (!collapsed) for (const update of tables) update();
     });
     const tables = [];
+    // The whole line opens the card, except its controls and selected text.
+    row.addEventListener('click', event => {
+        if (!event.target.closest('a, button, .job-database') && !String(window.getSelection())) toggle.click();
+    });
     name.before(toggle);
     name.className = 'uk-text-bold';
     name.textContent = record.name || '#' + record.id;
@@ -236,12 +241,12 @@ function mountCard(row, record, link, object, storage, section, shared) {
     shared.translate.add(renderEffects);
     for (const attr of ['status', 'last_result', 'last_duration']) {
         const field = row.querySelector('[attrname="job_' + attr + '"]');
-        field.before(translated('span', 'job_column_' + attr, 'uk-text-meta uk-margin-small-right'));
+        field.before(translated('span', 'job_column_' + attr, 'job-label'));
     }
     const time = node('time');
     time.dataset.jobTime = '';
     const when = row.insertCell();
-    when.append(translated('span', 'job_history_time', 'uk-text-meta uk-margin-small-right'), time);
+    when.append(translated('span', 'job_history_time', 'job-label'), time);
     const database = row.insertCell();
     database.className = 'job-database';
     const collections = new Set(link.effects.map(effect => effect.collection));
@@ -388,17 +393,17 @@ export async function createObjectJobs(container, {objectId} = {}) {
     for (const {object, jobs} of result.groups) {
         const standalone = objectId != null;
         const section = standalone ? node('div', 'object-jobs')
-            : node('details', 'object-jobs uk-card uk-card-default uk-card-small uk-margin');
+            : node('details', 'object-jobs object-card');
         section.id = container.id + '_object_' + object.id;
         section.tables = [];
         section.views = [];
         sections.push(section);
-        const body = standalone ? section : node('div', 'uk-card-body');
+        const body = standalone ? section : node('div', 'object-card-body');
         if (standalone) {
             section.open = true;
         } else {
             const count = [...jobs.values()].reduce((sum, map) => sum + map.size, 0);
-            const summary = node('summary', 'uk-card-header');
+            const summary = node('summary');
             const counter = node('span', 'uk-badge uk-margin-small-left', count);
             const failed = new Set();
             section.jobs = jobs;
