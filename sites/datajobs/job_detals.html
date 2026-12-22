@@ -6,7 +6,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/png" sizes="32x32" href="../../files/icons/32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="../../files/icons/16x16.png">
-    <link rel="shortcut icon" type="image/x-icon" href="../../customisations/favicon.ico">
     <link rel="stylesheet" href="../../css/global.css" />
 
     <link rel="stylesheet" href="/SWAC/swac/libs/uikit/css/uikit.min.css" />
@@ -15,9 +14,6 @@
     <script src="/SWAC/swac/libs/uikit/js/uikit-icons.min.js"></script>
     <script src="/SWAC/swac/swac.js" type="module"></script>
     <script src="../../js/datajobs/job_detals.js"></script>
-
-
-    <link rel="stylesheet" href="../../customisations/global.css" />
 </head>
 
 <body>
@@ -26,9 +22,21 @@
 <div id="translate" swa="Translator FROM ../../data/languages/translations.json"></div>
 
 <article>
-    <h1 class="uk-article-title">Job</h1>
+    <h1 class="uk-article-title" data-job="name">Job</h1>
+    <div class="uk-text-meta" data-job="desc"></div>
 
-    <div id="job_details" data-swa="Present FROM datajobs WHERE filter=id,eq,{{id}}"></div>
+    <div id="job_details" data-swa="Present FROM datajobs WHERE filter=id,eq,{{id}}" hidden>
+        <div class="swac_repeatForSet job-card">
+            <div class="job-step-details">
+                <dl class="job-step-wide">
+                    <div class="swac_repeatForValue" data-job-attribute="{attrName}">
+                        <dt swac_lang="{attrName}">{attrName}</dt>
+                        <dd>{*}</dd>
+                    </div>
+                </dl>
+            </div>
+        </div>
+    </div>
 </article>
 <div id="favs" swa="Favourites"></div>
 </body>

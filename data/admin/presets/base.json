@@ -500,6 +500,14 @@
                             "active": false
                         },
                         {
+                            "id": 105,
+                            "name": "menu_object_jobs",
+                            "rfrom": "*",
+                            "rto": "object/jobs.html",
+                            "parent": 100,
+                            "active": true
+                        },
+                        {
                             "id": 200,
                             "name": "menu_objectmap",
                             "rfrom": "*",
@@ -630,6 +638,22 @@
                             "name": "menu_datavisus_iconic",
                             "rfrom": "*",
                             "rto": "datavisus/iconic.html",
+                            "parent": 500,
+                            "active": true
+                        },
+                        {
+                            "id": 503,
+                            "name": "menu_datavisus_calendar",
+                            "rfrom": "*",
+                            "rto": "datavisus/calendar.html",
+                            "parent": 500,
+                            "active": true
+                        },
+                        {
+                            "id": 504,
+                            "name": "menu_datavisus_solarview",
+                            "rfrom": "*",
+                            "rto": "datavisus/solarview.html",
                             "parent": 500,
                             "active": true
                         },
@@ -1071,6 +1095,16 @@
                         {
                             "id": 502,
                             "ckey": "func_datavisus_iconic",
+                            "active": false
+                        },
+                        {
+                            "id": 503,
+                            "ckey": "func_datavisus_calendar",
+                            "active": false
+                        },
+                        {
+                            "id": 504,
+                            "ckey": "func_datavisus_solarview",
                             "active": false
                         },
                         {
