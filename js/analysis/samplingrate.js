@@ -3,28 +3,10 @@ import ViewHandler from '/SWAC/swac/ViewHandler.js';
 import SWAC from '/SWAC/swac/swac.js';
 */
 
-// Device and period, the chart shows the intervals of the device in this period
-window['samplingrate_source_options'] = {
-    showAttribute: false,
-    showPeriod: true
+window['oo_change_options'] = {
+    selectedParam: 'data_collection',
+    paramsFromSet: ['id', 'data_collection']
 };
-
-// The chart reads device and period from the URL, so the page is reloaded with them
-document.addEventListener('submit', function (evt) {
-    if (evt.target.id !== 'samplingrate_form')
-        return;
-    evt.preventDefault();
-    let comp = document.getElementById('samplingrate_source').swac_comp;
-    let selection = comp ? comp.getSelection() : null;
-    if (!selection)
-        return;
-    window.location.search = new URLSearchParams({
-        oo_id: selection.id,
-        data_collection: selection.collection,
-        start: selection.from,
-        end: selection.to
-    }).toString();
-});
 
 window['samplingrate_chart_options'] = {
     fromName: new URLSearchParams(window.location.search).get('data_collection'),
@@ -42,7 +24,7 @@ window['samplingrate_chart_options'] = {
         set.swac_sampling_median_sec = null;
         this.options.sourceColors[set.swac_fromName + '_swac_sampling_median_sec'] = '#1565c0';
 	
-	this.options.sourceColors[set.swac_fromName + '_swac_sampling_interval_sec'] = '#2e7d32';
+	this.options.sourceColors[set.swac_fromName + 'swac_sampling_interval_sec'] = '#2e7d32';
     },
     customAfterLoad: updateSamplingrateChart
 };

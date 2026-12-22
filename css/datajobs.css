@@ -17,32 +17,383 @@
     background-color: #1e87f0;
 }
 
-.job-effect-write {
+.job-effect-reversible {
     background-color: #32d296;
 }
 
-.job-effect-delete {
+.job-effect-irreversible {
     background-color: #f0506e;
 }
 
-.job-effect-mark {
-    background-color: #faa05a;
-}
-
-.job-effect-send {
-    background-color: #783da6;
-}
-
-.job-effect-file {
+.job-effect-unknown {
     background-color: #f8f8f8;
     color: #333 !important;
 }
 
-.job-effect-exec {
-    background-color: #222;
+.job-reuse {
+    display: inline-block;
+    position: relative;
+    width: 18px;
+    height: 18px;
+    vertical-align: middle;
 }
 
-.job-effect-other {
-    background-color: #f8f8f8;
-    color: #333 !important;
+.job-reuse::before {
+    content: "";
+    display: block;
+    height: 100%;
+    background-color: currentColor;
+    mask: url("../files/icons/recycle.svg") center / contain no-repeat;
+}
+
+.job-reuse[data-job-reuse="allowed"] {
+    color: #32d296;
+}
+
+.job-reuse[data-job-reuse="automatic"] {
+    opacity: .4;
+}
+
+.job-reuse[data-job-reuse="never"]::after {
+    content: "";
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    /* The arrows are centred at 13 of 24 in the icon. */
+    top: calc(100% * 13 / 24 - .75px);
+    border-top: 1.5px solid currentColor;
+    transform: rotate(-45deg);
+}
+
+.job-pipeline [attrname="name"] {
+    font: inherit;
+    color: #000;
+}
+
+/* Jobs are lighter than the results between and after them. */
+.job-path {
+    height: 22px;
+    padding: 0 9px;
+    font-size: .8125rem;
+}
+
+.job-path-ok {
+    background-color: #dcf7ec;
+    color: #187a53 !important;
+}
+
+.job-path-failed {
+    background-color: #fde3e8;
+    color: #c22747 !important;
+}
+
+.job-path-recovery {
+    background-color: #feeddc;
+    color: #a3560f !important;
+}
+
+.job-path-unused {
+    background-color: #f5f5f5;
+    color: #aaa !important;
+}
+
+[data-joblist="list"] .swac_tablehierarchy_cell > button {
+    font-size: 0;
+    line-height: 0;
+}
+
+[data-joblist="list"] .swac_tablehierarchy_cell > button::before {
+    content: none;
+}
+
+[data-joblist="list"] .swac_tablehierarchy_cell > button::after {
+    content: "";
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    vertical-align: middle;
+    background-color: currentColor;
+    mask: url("../files/icons/chevron-right.svg") center / contain no-repeat;
+    transition: transform .2s ease;
+}
+
+[data-joblist="list"] .swac_tablehierarchy_cell > button[aria-expanded="true"]::after {
+    transform: rotate(90deg);
+}
+
+/* One card per job. The first cell draws it behind the whole row, the padding leaves the gap between cards. */
+[data-joblist="list"]:not(.job-cards) > table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet {
+    position: relative;
+    z-index: 0;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet > td {
+    padding-top: 24px;
+}
+
+[data-joblist="list"]:not(.job-cards) > .uk-table tr.swac_repeatedForSet > td {
+    box-shadow: none;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet > td:first-child::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 8px 0 0;
+    border: 1px solid #e5e5e5;
+    border-radius: 4px;
+    background: #fff;
+}
+
+/* An expanded pipeline is one card around the cards of its jobs. */
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet:has(> td > button[aria-expanded="true"]) > td:first-child::before {
+    border-bottom: 0;
+    border-radius: 4px 4px 0 0;
+    background: #f8f8f8;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet.job-child > td:first-child::after {
+    content: "";
+    position: absolute;
+    z-index: -2;
+    inset: 0;
+    border: solid #e5e5e5;
+    border-width: 0 1px;
+    background: #f8f8f8;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet.job-child > td:first-child::before {
+    inset: 0 12px 8px;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet.job-child > td {
+    padding-top: 16px;
+    padding-bottom: 24px;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet.job-child-last > td:first-child::after {
+    border-bottom-width: 1px;
+    border-radius: 0 0 4px 4px;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet.job-child-last > td:first-child::before {
+    bottom: 12px;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet.job-child-last > td {
+    padding-bottom: 28px;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet:hover > td:first-child::before {
+    background: #f3f3f3;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet:has(> td > button[aria-expanded]:enabled) {
+    cursor: pointer;
+}
+
+.job-card {
+    container-type: inline-size;
+    margin-top: 10px;
+    padding: 14px;
+    border: 1px solid #e5e5e5;
+    border-radius: 4px;
+    background: #fff;
+}
+
+.job-card > .job-step-details {
+    max-width: none;
+}
+
+.job-card .uk-badge {
+    white-space: nowrap;
+}
+
+/* Keep the page background below a short job page. */
+body:has(> article > :is(#job_details, #object_jobs)) {
+    min-height: 100vh;
+}
+
+/* One card per run, its edge shows the outcome. */
+.job-run {
+    margin-top: 10px;
+    border: 1px solid #e5e5e5;
+    border-left: 4px solid #ccc;
+    border-radius: 4px;
+    background: #fff;
+}
+
+.job-run-ok {
+    border-left-color: #32d296;
+}
+
+.job-run-failed {
+    border-left-color: #f0506e;
+}
+
+.job-run > summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    list-style: none;
+    cursor: pointer;
+}
+
+.job-run > summary::-webkit-details-marker {
+    display: none;
+}
+
+.job-run > summary:hover,
+.job-run[open] > summary,
+.job-step:hover {
+    background: #f8f8f8;
+}
+
+.job-run-time {
+    min-width: 65px;
+    color: #333;
+    font-variant-numeric: tabular-nums;
+}
+
+.job-run-plan:not(:empty) {
+    margin-bottom: 14px;
+    padding: 14px;
+    border-radius: 4px;
+    background: #f8f8f8;
+}
+
+.job-run-button {
+    flex: none;
+    margin-left: auto;
+}
+
+.job-run-chevron {
+    flex: none;
+    transition: transform .2s ease;
+}
+
+.job-run[open] > summary > .job-run-chevron,
+[aria-expanded="true"] > .job-run-chevron {
+    transform: rotate(90deg);
+}
+
+.job-run-content {
+    container-type: inline-size;
+    padding: 14px;
+    border-top: 1px solid #e5e5e5;
+}
+
+.job-step {
+    cursor: pointer;
+}
+
+.job-step > td:first-child {
+    width: 20px;
+}
+
+.job-step > td:nth-child(3) {
+    min-width: 180px;
+}
+
+.job-step-toggle {
+    width: 20px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+}
+
+.job-step-toggle > .job-run-chevron {
+    display: inline-block;
+}
+
+/* The details show the whole message. */
+.job-step-message {
+    display: -webkit-box;
+    min-width: 200px;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+/* Stays in view when a narrow screen scrolls the table. */
+.job-step-details {
+    display: grid;
+    position: sticky;
+    left: 12px;
+    box-sizing: border-box;
+    max-width: calc(100cqw - 24px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    padding: 14px;
+    border-radius: 4px;
+    background: #f8f8f8;
+}
+
+.job-step-wide {
+    grid-column: 1 / -1;
+    overflow-wrap: anywhere;
+}
+
+.job-step-details > dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 28px;
+    margin: 0;
+}
+
+.job-step-details dt {
+    color: #999;
+    font-size: .75rem;
+}
+
+.job-step-details dd {
+    margin: 0;
+    font-size: .875rem;
+    overflow-wrap: anywhere;
+}
+
+.job-step-details h4 {
+    margin: 0 0 6px;
+    font-size: .875rem;
+    font-weight: bold;
+}
+
+.job-step-details pre {
+    max-height: 320px;
+    margin: 0;
+    overflow: auto;
+    font-size: .75rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 959px) {
+    .job-step-details {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Room for three buttons, so the columns keep their width when actions change. */
+@media (min-width: 960px) {
+    [data-joblist="list"]:not(.job-cards) td.swac_tableactions_cell {
+        min-width: calc(3 * (36px + 10px));
+    }
+
+    [data-joblist="list"]:not(.job-cards) th[data-job-column="name"] {
+        width: 27%;
+    }
+
+    [data-joblist="list"]:not(.job-cards) th:is([data-job-column="job_effects"],
+        [data-job-column="job_status"], [data-job-column="job_last_result"]) {
+        width: 15%;
+    }
 }

@@ -1,16 +1,9 @@
-import joblist from '../datajobs/index_en.js';
+import objectJobs from './jobs_en.js';
 
 export default {
-    ...joblist,
-    job_effect_manual: "Manual",
-    job_effect_access: "Access",
+    ...objectJobs,
     job_effect_usage_loading: "Loading job references …",
-    job_effect_usage: "Used by jobs",
-    job_effect_search: "Filter by job, action, collection or access",
     job_effect_no_usage: "No jobs found using these collections.",
-    job_effect_job: "Job",
-    job_effect_action: "Action",
-    job_effect_assigned: "Jobs already assigned are marked above.",
 
     object_view_title: 'Object > View',
     object_view_overview: 'Overview',
