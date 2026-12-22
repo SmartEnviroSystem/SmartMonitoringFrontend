@@ -759,7 +759,7 @@ var app_de = {
     samplingrate_description: 'Zeigt die Messabstände der einzelnen Zeitmessungen an.',
     samplingrate_description_1: 'Die Anzeige zeigt die Messabstände in Sekunden an.',
     samplingrate_information: 'Je höher oder tiefer ein Punkt vom voherigem Messpunkt entfernt ist, desto weiter oder näher ist dieser vom voherigem entfernt.',
-    samplingrate_information_1: 'Mehrere Punkte in einer Linie deuten auf eine gleichmäßige Messung hin, die in gleichen Abständen erfolgt ist.'
+    samplingrate_information_1: 'Mehrere Punkte in einer Linie deuten auf eine gleichmäßige Messung hin, die in gleichen Abständen erfolgt ist.',
 
     // Messwerte: Spaltenname als Schlüssel (SWAC: getTranslationForId), z. B. für den Diagrammkalender.
     // Einheiten stehen nicht hier, sondern bei der Komponente (Diagramcalendar: libs/calendar-config.js).
