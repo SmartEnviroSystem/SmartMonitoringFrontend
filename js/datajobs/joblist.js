@@ -688,7 +688,14 @@ export async function createJobList(container, {
             update(row.querySelector('[data-job-running]'), 'hidden',
                 info?.state !== 'running' && !(isRoot && hasRunningDescendant(jobOf(row))));
         }
-        if (!cards) view.getPlugin('TableHierarchy').swac_comp.render();
+        if (!cards) {
+            view.getPlugin('TableHierarchy').swac_comp.render();
+            // Reserve the deepest indentation, so expanding a pipeline does not move the columns.
+            const indents = [...list.querySelectorAll('.swac_tablehierarchy_cell')].map(cell => parseFloat(cell.style.paddingLeft) || 0);
+            const header = list.querySelector('.swac_tablehierarchy_header');
+            const width = `calc(${Math.max(0, ...indents)}rem + 4px)`;
+            if (header && header.style.minWidth !== width) header.style.minWidth = width;
+        }
         view.getPlugin('TableActions').swac_comp.refresh();
         update(message, 'textContent', [topologyError && text(topologyError),
             !pipelineRows && rows().some(row => memberships(jobOf(row)).length > 1) && text('job_pipeline_context_required'),
