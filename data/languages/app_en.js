@@ -26,7 +26,6 @@ var app_en = {
     menu_data_analysis_heatmap: 'Heatmap',
     menu_data_analysis_samplingrate: 'Sampling rate',
     menu_data_analysis_availability: 'Data availability',
-    samplingrate_show: 'Show',
     menu_data_analysis_list: 'Analysis List',
     menu_data_analysis_compare: 'Data Comparison',
     menu_data_pipelines: 'Data Pipelines',
@@ -332,6 +331,7 @@ var app_en = {
 
     data_heatmap_title: 'Data > Heatmap',
     data_heatmap_headline: 'Heatmap',
+    data_heatmap_datetime: 'Date and time',
     data_heatmap_selection: 'Select a device and a measured quantity to display the heatmap.',
     data_heatmap_information: 'Information',
     data_heatmap_readings: 'Each row shows a reading and its timestamp. The color shows how high or low the reading is compared with the other readings.',
@@ -782,6 +782,10 @@ var app_en = {
     appName: "",
 
     total_km: "Total kilometers",
+    samplingrate_description: 'Displays the measurement intervals for each time measurement.',
+    samplingrate_description_1: 'The display shows the measurement intervals in seconds.',
+    samplingrate_information: 'The higher or lower a point is relative to the previous measurement point, the farther or closer it is from the previous one.',
+    samplingrate_information_1: 'Several points in a line indicate a uniform measurement taken at equal intervals.'
 
     // Measurements: column name as key (SWAC: getTranslationForId), e.g. for the chart calendar.
     // Units are not here but in the component (Diagramcalendar: libs/calendar-config.js).
