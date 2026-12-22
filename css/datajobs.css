@@ -97,6 +97,30 @@
     color: #aaa !important;
 }
 
+[data-joblist="list"] .swac_tablehierarchy_cell > button {
+    font-size: 0;
+    line-height: 0;
+}
+
+[data-joblist="list"] .swac_tablehierarchy_cell > button::before {
+    content: none;
+}
+
+[data-joblist="list"] .swac_tablehierarchy_cell > button::after {
+    content: "";
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    vertical-align: middle;
+    background-color: currentColor;
+    mask: url("../files/icons/chevron-right.svg") center / contain no-repeat;
+    transition: transform .2s ease;
+}
+
+[data-joblist="list"] .swac_tablehierarchy_cell > button[aria-expanded="true"]::after {
+    transform: rotate(90deg);
+}
+
 /* One card per run, its edge shows the outcome. */
 .job-run {
     margin-top: 10px;
