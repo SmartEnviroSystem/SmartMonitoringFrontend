@@ -1,10 +1,9 @@
 // Only use trusted application configuration for requests. Effect URLs are identifiers.
 export function settings(config = window.swac.config) {
-    const {smartdataurlnenc, jobExecutionUrl, jobStorages = []} = config.globalparams;
+    const {smartdataurlnenc, jobExecutionUrl} = config.globalparams;
     const source = config.datasources.find(item => item.interfaces?.defs);
     const storage = new URL(source.url, location.href).searchParams.get('storage') || 'public';
-    return {smartdataurl: smartdataurlnenc, apiBase: jobExecutionUrl, storage,
-        collection: 'datajobs', storages: [...new Set([storage, ...jobStorages])]};
+    return {smartdataurl: smartdataurlnenc, apiBase: jobExecutionUrl, storage, collection: 'datajobs'};
 }
 
 export function instance(value) {
@@ -29,11 +28,25 @@ export function objectTargets(object, context) {
         .filter(name).map(collection => ({...context, collection}));
 }
 
-export function uniqueObject(objects, target, context) {
-    const key = targetKey(target);
-    const matches = objects.filter(object => key && objectTargets(object, context)
-        .some(item => targetKey(item) === key));
-    return matches.length === 1 && /^\d+$/.test(matches[0].id) ? matches[0] : null;
+// A collection identifies an object only if exactly one object owns it.
+export function indexObjectTargets(objects, context) {
+    const owners = new Map();
+    for (const object of objects) {
+        if (!/^\d+$/.test(object?.id)) continue;
+        for (const target of objectTargets(object, context)) {
+            const key = targetKey(target);
+            if (key) owners.set(key, owners.has(key) ? null : object);
+        }
+    }
+    return owners;
+}
+
+export async function loadObjectTargets(context) {
+    const url = new URL('records/tbl_observedobject', instance(context.smartdataurl) + '/smartdata/');
+    url.search = new URLSearchParams({storage: context.storage, includes: 'id,name,data_collection,meta_collection'});
+    const body = await readJSON(url, context.headers);
+    if (!Array.isArray(body.records)) throw new Error('Invalid object list');
+    return indexObjectTargets(body.records, context);
 }
 
 // These names only classify non-collection effects for display. They never supply targets.
@@ -44,18 +57,21 @@ const resources = new Map([
     ['command', 'command'], ['file_path', 'document']
 ]);
 
+const categories = new Set(['read', 'reversible', 'irreversible']);
+
 function normalize(raw) {
     const external = !['collection', 'smartdataurl', 'storage'].some(key => key in raw)
         && raw.param !== 'collection';
     const kind = name(raw.kind) || 'unknown';
+    const category = categories.has(raw.category) ? raw.category : null;
     // Never retain param values, command lines, endpoints or backend diagnostics.
     if (external) {
         const unbound = raw.param === 'syncedField' || raw.param === 'sensor_table';
-        return {kind, external: !unbound, resource: resources.get(raw.param)};
+        return {kind, category, external: !unbound, resource: resources.get(raw.param)};
     }
     const target = {smartdataurl: instance(raw.smartdataurl),
         storage: name(raw.storage), collection: name(raw.collection)};
-    return {kind, external, ...target, key: targetKey(target)};
+    return {kind, category, external, ...target, key: targetKey(target)};
 }
 
 export function buildIndex(list, storage) {
@@ -67,7 +83,7 @@ export function buildIndex(list, storage) {
             continue;
         }
         const job = {id: String(raw.id), storage, name: name(raw.name) || '#' + raw.id,
-            action: name(raw.action) || '—', effects: [], error: raw.error != null,
+            action: name(raw.action) || '-', effects: [], error: raw.error != null,
             incomplete: !Array.isArray(raw.effects)};
         jobs.set(job.id, job);
         const seen = new Set();
@@ -134,24 +150,32 @@ export function loadEffects({apiBase, smartdataurl, storage, collection, headers
     return pending.get(key);
 }
 
-export async function usages(context, targets) {
-    const results = await Promise.allSettled(context.storages.map(storage =>
-        loadEffects({...context, storage})));
-    const jobs = new Map();
-    let partial = targets.some(target => !targetKey(target));
-    for (const result of results) {
-        if (result.status === 'rejected') {
-            partial = true;
-            continue;
-        }
-        partial ||= result.value.partial;
-        for (const target of targets) {
-            for (const {job, effect} of result.value.incoming(target)) {
-                if (!jobs.has(job)) jobs.set(job, new Set());
-                jobs.get(job).add(effect);
-            }
-        }
+// The join table decides which jobs belong to an object. The effects only
+// describe how a linked job uses the collections of that object.
+export async function loadObjectJobs(context, objectId) {
+    const {storage, collection, headers} = context;
+    async function records(table, query) {
+        const url = new URL('records/' + encodeURIComponent(table), instance(context.smartdataurl) + '/smartdata/');
+        url.search = new URLSearchParams({storage, ...query});
+        return (await readJSON(url, headers)).records || [];
     }
-    return {jobs, partial, unavailable: results.every(r => r.status === 'rejected'),
-        primary: results[0]?.value};
+    const [objects, links, index] = await Promise.all([
+        records('tbl_observedobject', {includes: 'id,name,data_collection,meta_collection'}),
+        records(collection + '_join_oo', objectId == null ? {} : {filter: 'oo_id,eq,' + objectId}),
+        loadEffects(context).catch(() => null)
+    ]);
+    const byId = new Map(objects.map(object => [String(object.id), object]));
+    const linked = new Map();
+    for (const link of links) {
+        const object = byId.get(String(link.oo_id));
+        if (!object) continue;
+        const id = String(link.datajob_id);
+        const job = index?.jobs.get(id) || {id, storage, name: '#' + id, action: '-', effects: []};
+        const targets = new Set(objectTargets(object, context).map(targetKey));
+        const direct = job.effects.filter(effect => targets.has(effect.key));
+        if (!linked.has(object.id)) linked.set(object.id, {object, jobs: new Map([[storage, new Map()]])});
+        linked.get(object.id).jobs.get(storage).set(id, {job, effects: direct.length ? direct : job.effects});
+    }
+    const groups = [...linked.values()].sort((a, b) => String(a.object.name).localeCompare(String(b.object.name)));
+    return {groups, unavailable: !index};
 }

@@ -1,5 +1,7 @@
 /** Adapt the independent-job and pipeline snapshots to the existing job-row view. */
 export const enabled = value => value === true || value === 'true' || value === 1;
+/** The job of a row; further rows of a shared job refer to it. */
+export const jobOf = row => row.swac_dataset.job ?? row.swac_dataset;
 
 export function pipelineMembers(pipeline, edges) {
     const ids = new Set([String(pipeline.startjob_id)]);

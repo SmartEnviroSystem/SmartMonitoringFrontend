@@ -1,5 +1,6 @@
 var app_de = {
     menu_object: 'Objekte',
+    menu_object_jobs: 'Objekte und Jobs',
     menu_object_list: 'Liste',
     menu_object_dashboard: 'Dashboard',
     menu_object_create: 'Neues Objekt',
@@ -27,13 +28,14 @@ var app_de = {
     menu_data_analysis_heatmap: 'Heatmap',
     menu_data_analysis_samplingrate: 'Samplingrate',
     menu_data_analysis_availability: 'Datenverfügbarkeit',
-    samplingrate_show: 'Anzeigen',
     menu_data_pipelines: 'Datenpipelines',
     menu_datamap: 'Datenkarte',
     
     menu_datavisus: 'Datenvisualisierung',
     menu_datavisus_charts: 'Diagramme',
     menu_datavisus_iconic: 'Icon-Darstellung',
+    menu_datavisus_calendar: 'Diagrammkalender',
+    menu_datavisus_solarview: 'Solarview',
     
     menu_datastat: 'Datenstatistiken',
     menu_datastat_database: 'Datenbankübersicht',
@@ -121,6 +123,15 @@ var app_de = {
     data_charts_headline: 'Diagramme',
     data_charts_overview: 'Zeitverlauf',
     data_charts_filter_desc: 'Filter und Aggregation ver&auml;ndern die angezeigten Datenreihen.',
+
+    data_calendar_title: 'Daten > Diagrammkalender',
+    data_calendar_headline: 'Diagrammkalender',
+    data_calendar_desc: 'Tagesverl&auml;ufe eines Ger&auml;ts im &Uuml;berblick. Ein Klick auf einen Tag &ouml;ffnet das Tagesdiagramm.',
+    data_solarview_title: 'Daten > Solarview',
+    data_solarview_headline: 'Solarview',
+    data_solarview_desc: 'Sonnenstand am Standort des Ger&auml;ts: berechnet und gemessen im Vergleich.',
+    data_collect_title: 'Daten > Erfassung',
+    data_collect_deactivated: 'Die manuelle Datenerfassung ist f&uuml;r dieses Objekt nicht aktiv.',
     
     data_compare_title: 'Daten > Vergleich',
     data_compare_headline: 'Datenvergleich',
@@ -263,6 +274,7 @@ var app_de = {
     
     data_heatmap_title: 'Daten > Heatmap',
     data_heatmap_headline: 'Heatmap',
+    data_heatmap_datetime: 'Datum und Uhrzeit',
     data_heatmap_selection: 'Wähle ein Gerät und eine Messgröße aus, um die Heatmap anzuzeigen.',
     data_heatmap_information: 'Information',
     data_heatmap_readings: 'Jede Zeile zeigt eine Messung mit ihrem Zeitpunkt. An der Farbe des Messwerts kannst du erkennen, wie hoch oder niedrig er im Vergleich zu den anderen Werten liegt.',
@@ -356,7 +368,7 @@ var app_de = {
     data_bucket_week: 'Kalenderwoche',
     data_bucket_month: 'Monat',
     data_bucket_year: 'Jahr',
-    
+
     data_pipelines_title: 'Daten > Pipelines',
     data_pipelines_desc: 'Datenpipelines erlauben das Anlegen und Kontrollieren von Datenfl&uuml;ssen. Es wird eine Datenquelle, eine verarbeitender Konten (z.B. ein Script) und eine Zieltabelle angegeben. Durch das Hinterlegen der Datenpipelines werden Experimente leichter dokumentiert und nachvollziehbar.',
     data_pipelines_new: 'Neue Datenpipeline anlegen',
@@ -409,10 +421,10 @@ var app_de = {
     object_dashboard_tosetup: 'Setup fortsetzen',
     object_dashboard_showcases_title: 'Showcases',
     object_dashboard_showcases_desc: 'Hier sehen Sie einige Beispiele, wie Sie Daten mit SmartMonitoring darstellen k&ouml;nnen.',
-    
+
     object_map_title: 'Objekt > Karte',
     object_scheme_title: 'Objekt > Schema',
-    
+
     object_metadata_title: 'Objekt > Metadaten',
     object_metadata_updaterate_manuel: 'Die Metadatan werden manuell aktualisiert.',
     object_metadata_updaterate_onlyadmin: 'Diese Metadaten können nur von einem Admin bearbeitet werden.',
@@ -463,7 +475,7 @@ var app_de = {
     'Number of missing': 'Anzahl Fehlender',
 
     about_help_title: '&Uuml;ber > Hilfe',
-    
+
     
     admin_functions_title: 'Administration > Funktionen verwalten',
     adm_functions: 'Funktionen',
@@ -585,6 +597,10 @@ var app_de = {
     func_datavisus_charts_desc: 'Erm&ouml;glicht die Auswertung von Daten mit Diagrammen.',
     func_datavisus_iconic: 'Icondarstellung',
     func_datavisus_iconic_desc: 'Daten mit Icons darstellen.',
+    func_datavisus_calendar: 'Diagrammkalender',
+    func_datavisus_calendar_desc: 'Zeigt die Tagesverl&auml;ufe eines Ger&auml;ts als Monats- oder Wochenkalender.',
+    func_datavisus_solarview: 'Solarview',
+    func_datavisus_solarview_desc: 'Zeigt den Sonnenstand am Standort eines Ger&auml;ts, berechnet und gemessen.',
     
     func_datastat: 'Datenstatistiken',
     func_datastat_desc: 'Ermöglicht die Anzeige von Statistiken zu den Daten.',
@@ -740,5 +756,51 @@ var app_de = {
     
     
     total_km: "Gesamtkilometer",
+    samplingrate_description: 'Zeigt die Messabstände der einzelnen Zeitmessungen an.',
+    samplingrate_description_1: 'Die Anzeige zeigt die Messabstände in Sekunden an.',
+    samplingrate_information: 'Je höher oder tiefer ein Punkt vom voherigem Messpunkt entfernt ist, desto weiter oder näher ist dieser vom voherigem entfernt.',
+    samplingrate_information_1: 'Mehrere Punkte in einer Linie deuten auf eine gleichmäßige Messung hin, die in gleichen Abständen erfolgt ist.'
+
+    // Messwerte: Spaltenname als Schlüssel (SWAC: getTranslationForId), z. B. für den Diagrammkalender.
+    // Einheiten stehen nicht hier, sondern bei der Komponente (Diagramcalendar: libs/calendar-config.js).
+    inn_temp: 'Innentemperatur',
+    temp1: 'Temperatur 1',
+    temp2: 'Temperatur 2',
+    temp3: 'Temperatur 3',
+    inn_hum: 'Luftfeuchte innen',
+    inn_pres: 'Luftdruck innen',
+    co2: 'CO₂',
+    pm2_5: 'Feinstaub PM2,5',
+    pm10_0: 'Feinstaub PM10',
+    temp: 'Temperatur',
+    humidity: 'Luftfeuchte',
+    irradiation: 'Einstrahlung',
+    rain: 'Regen (Kennzeichen)',
+    // rosenheim_th_suntracker (Sensoren SOLMS80SH A/B und SOLMS57SH A)
+    bestrahlung_solms80sh_a: 'Einstrahlung Sensor 80 A',
+    bestrahlung_solms80sh_b: 'Einstrahlung Sensor 80 B',
+    bestrahlung_solms57sh_a: 'Einstrahlung Sensor 57 A',
+    bestrahlung_unkorrigiert_solms80sh_a: 'Einstrahlung unkorrigiert Sensor 80 A',
+    bestrahlung_unkorrigiert_solms80sh_b: 'Einstrahlung unkorrigiert Sensor 80 B',
+    bestrahlung_unkorrigiert_solms57sh_a: 'Einstrahlung unkorrigiert Sensor 57 A',
+    temp_solms80sh_a: 'Temperatur Sensor 80 A',
+    temp_solms80sh_b: 'Temperatur Sensor 80 B',
+    temp_solms57sh_a: 'Temperatur Sensor 57 A',
+    inn_temp_solms80sh_a: 'Innentemperatur Sensor 80 A',
+    inn_temp_solms80sh_b: 'Innentemperatur Sensor 80 B',
+    inn_temp_solms57sh_a: 'Innentemperatur Sensor 57 A',
+    inn_hum_solms80sh_a: 'Innenfeuchte Sensor 80 A',
+    inn_hum_solms80sh_b: 'Innenfeuchte Sensor 80 B',
+    inn_hum_solms57sh_a: 'Innenfeuchte Sensor 57 A',
+    neigungswinkel_ost_west_solms80sh_a: 'Neigung Ost-West Sensor 80 A',
+    neigungswinkel_ost_west_solms80sh_b: 'Neigung Ost-West Sensor 80 B',
+    neigungswinkel_ost_west_solms57sh_a: 'Neigung Ost-West Sensor 57 A',
+    neigungswinkel_nord_sued_solms80sh_a: 'Neigung Nord-S&uuml;d Sensor 80 A',
+    neigungswinkel_nord_sued_solms80sh_b: 'Neigung Nord-S&uuml;d Sensor 80 B',
+    neigungswinkel_nord_sued_solms57sh_a: 'Neigung Nord-S&uuml;d Sensor 57 A',
+    zenith_solms57sh_a: 'Zenitwinkel Sensor 57 A',
+    spannungssignal_solms80sh_a: 'Spannungssignal Sensor 80 A',
+    spannungssignal_solms80sh_b: 'Spannungssignal Sensor 80 B',
+    spannungssignal_solms57sh_a: 'Spannungssignal Sensor 57 A'
 };
 export default app_de;

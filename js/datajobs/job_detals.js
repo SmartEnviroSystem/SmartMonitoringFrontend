@@ -7,7 +7,7 @@ document.addEventListener('swac_components_complete', async () => {
         const params = new URLSearchParams(location.search);
         const id = params.get('id');
         const storage = params.get('storage') ?? context.storage;
-        if (!/^\d+$/.test(id) || !context.storages.includes(storage)) throw new Error('Invalid job');
+        if (!/^\d+$/.test(id) || storage !== context.storage) throw new Error('Invalid job');
         if (!await ensureJobViewAvailable(container, context)) return;
         const {default: ViewHandler} = await import('/SWAC/swac/ViewHandler.js');
         // SWAC appends WHERE arguments to the configured storage. Use a single
@@ -15,14 +15,19 @@ document.addEventListener('swac_components_complete', async () => {
         const source = instance(context.smartdataurl) + '/smartdata/records/datajobs?storage=' + encodeURIComponent(storage);
         container.setAttribute('swa', storage === context.storage ? container.dataset.swa
             : 'Present FROM ' + source + ' WHERE filter=id,eq,' + id);
-        let readable = false;
+        let record;
         window.job_details_options = {
-            customAfterAddSet(set) { if (String(set.id) === id) readable = true; }
+            customAfterAddSet(set) { if (String(set.id) === id) record = set; }
         };
         await new ViewHandler().load(container);
-        if (readable && container.swac_comp) {
+        if (record && container.swac_comp) {
+            // The heading shows these two.
+            for (const key of ['name', 'desc']) {
+                if (record[key]) document.querySelector(`[data-job="${key}"]`).textContent = record[key];
+                container.querySelector(`[data-job-attribute="${key}"]`)?.remove();
+            }
             const {mountDetails} = await import('./effectview.js');
-            mountDetails(container, {...context, storage, headers: container.swac_comp.options.fromHeaders}, id);
+            mountDetails(container, {...context, storage, headers: container.swac_comp.options.fromHeaders}, id, record.reusable);
         }
     } catch (error) {
         console.error('Job details could not be loaded.', error);
@@ -32,5 +37,7 @@ document.addEventListener('swac_components_complete', async () => {
         message.setAttribute('swac_lang', 'job_view_unavailable');
         message.textContent = window.swac.lang.getTranslationForId('job_view_unavailable');
         container.replaceChildren(message);
+    } finally {
+        container.hidden = false;
     }
 }, {once: true});
