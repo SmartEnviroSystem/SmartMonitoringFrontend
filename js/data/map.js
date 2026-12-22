@@ -726,7 +726,8 @@ function getDatamapRasterConfig() {
         });
         window['timeline_datamap_options'] = {
             tsAttr: 'ts',
-            loadTimepoints: true // Load only the raster of the chosen point in time
+            loadTimepoints: true, // Load only the raster of the chosen point in time
+            rangeSelect: true // The user can limit the timeline to a time range, e.g. one day
         };
     }
     // Data window when clicking on a cell
