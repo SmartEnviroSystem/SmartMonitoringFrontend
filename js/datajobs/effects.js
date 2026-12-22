@@ -1,10 +1,9 @@
 // Only use trusted application configuration for requests. Effect URLs are identifiers.
 export function settings(config = window.swac.config) {
-    const {smartdataurlnenc, jobExecutionUrl, jobStorages = []} = config.globalparams;
+    const {smartdataurlnenc, jobExecutionUrl} = config.globalparams;
     const source = config.datasources.find(item => item.interfaces?.defs);
     const storage = new URL(source.url, location.href).searchParams.get('storage') || 'public';
-    return {smartdataurl: smartdataurlnenc, apiBase: jobExecutionUrl, storage,
-        collection: 'datajobs', storages: [...new Set([storage, ...jobStorages])]};
+    return {smartdataurl: smartdataurlnenc, apiBase: jobExecutionUrl, storage, collection: 'datajobs'};
 }
 
 export function instance(value) {
@@ -30,31 +29,24 @@ export function objectTargets(object, context) {
 }
 
 // A collection identifies an object only if exactly one object owns it.
-// Index all objects even when rendering just one, so ambiguity stays visible.
-export function indexObjectTargets(objects, context, objectId) {
+export function indexObjectTargets(objects, context) {
     const owners = new Map();
-    const selected = new Set();
     for (const object of objects) {
         if (!/^\d+$/.test(object?.id)) continue;
         for (const target of objectTargets(object, context)) {
             const key = targetKey(target);
-            if (!key) continue;
-            if (String(object.id) === String(objectId)) selected.add(key);
-            owners.set(key, owners.has(key) ? null : object);
+            if (key) owners.set(key, owners.has(key) ? null : object);
         }
-    }
-    if (objectId != null) {
-        for (const key of owners.keys()) if (!selected.has(key)) owners.delete(key);
     }
     return owners;
 }
 
-export async function loadObjectTargets(context, objectId) {
+export async function loadObjectTargets(context) {
     const url = new URL('records/tbl_observedobject', instance(context.smartdataurl) + '/smartdata/');
     url.search = new URLSearchParams({storage: context.storage, includes: 'id,name,data_collection,meta_collection'});
     const body = await readJSON(url, context.headers);
     if (!Array.isArray(body.records)) throw new Error('Invalid object list');
-    return indexObjectTargets(body.records, context, objectId);
+    return indexObjectTargets(body.records, context);
 }
 
 // These names only classify non-collection effects for display. They never supply targets.
@@ -158,38 +150,32 @@ export function loadEffects({apiBase, smartdataurl, storage, collection, headers
     return pending.get(key);
 }
 
-// Group direct effects by object, definition storage and job id. A pipeline
-// relationship alone says nothing about the collection used by another step.
+// The join table decides which jobs belong to an object. The effects only
+// describe how a linked job uses the collections of that object.
 export async function loadObjectJobs(context, objectId) {
-    const owners = await loadObjectTargets(context, objectId);
-    const results = await Promise.allSettled(context.storages.map(storage =>
-        loadEffects({...context, storage})));
+    const {storage, collection, headers} = context;
+    async function records(table, query) {
+        const url = new URL('records/' + encodeURIComponent(table), instance(context.smartdataurl) + '/smartdata/');
+        url.search = new URLSearchParams({storage, ...query});
+        return (await readJSON(url, headers)).records || [];
+    }
+    const [objects, links, index] = await Promise.all([
+        records('tbl_observedobject', {includes: 'id,name,data_collection,meta_collection'}),
+        records(collection + '_join_oo', objectId == null ? {} : {filter: 'oo_id,eq,' + objectId}),
+        loadEffects(context).catch(() => null)
+    ]);
+    const byId = new Map(objects.map(object => [String(object.id), object]));
     const linked = new Map();
-    let partial = false;
-    let ambiguous = false;
-    for (const result of results) {
-        if (result.status === 'rejected') {
-            partial = true;
-            continue;
-        }
-        partial ||= result.value.partial;
-        for (const job of result.value.jobs.values()) {
-            for (const effect of job.effects) {
-                const object = owners.get(effect.key);
-                if (object === null) {
-                    ambiguous = true;
-                    continue;
-                }
-                if (!object) continue;
-                if (!linked.has(object.id)) linked.set(object.id, {object, jobs: new Map()});
-                const {jobs} = linked.get(object.id);
-                if (!jobs.has(job.storage)) jobs.set(job.storage, new Map());
-                const entries = jobs.get(job.storage);
-                if (!entries.has(job.id)) entries.set(job.id, {job, effects: []});
-                entries.get(job.id).effects.push(effect);
-            }
-        }
+    for (const link of links) {
+        const object = byId.get(String(link.oo_id));
+        if (!object) continue;
+        const id = String(link.datajob_id);
+        const job = index?.jobs.get(id) || {id, storage, name: '#' + id, action: '-', effects: []};
+        const targets = new Set(objectTargets(object, context).map(targetKey));
+        const direct = job.effects.filter(effect => targets.has(effect.key));
+        if (!linked.has(object.id)) linked.set(object.id, {object, jobs: new Map([[storage, new Map()]])});
+        linked.get(object.id).jobs.get(storage).set(id, {job, effects: direct.length ? direct : job.effects});
     }
     const groups = [...linked.values()].sort((a, b) => String(a.object.name).localeCompare(String(b.object.name)));
-    return {groups, ambiguous, partial, unavailable: results.every(result => result.status === 'rejected')};
+    return {groups, unavailable: !index};
 }

@@ -37,7 +37,6 @@ export default {
     job_effect_network: "Network resource",
     job_effect_command: "Command",
     job_effect_document: "File",
-    job_effect_shared: "Multiple objects use the same table. Ambiguous references are not assigned to an object.",
     job_effect_failed: "Could not load effects.",
     job_effect_incomplete: "Only some effects could be determined.",
     job_effect_broken: "The job configuration is invalid. Some objects could not be identified.",

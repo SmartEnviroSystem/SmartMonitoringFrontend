@@ -7,7 +7,7 @@ document.addEventListener('swac_components_complete', async () => {
         const params = new URLSearchParams(location.search);
         const id = params.get('id');
         const storage = params.get('storage') ?? context.storage;
-        if (!/^\d+$/.test(id) || !context.storages.includes(storage)) throw new Error('Invalid job');
+        if (!/^\d+$/.test(id) || storage !== context.storage) throw new Error('Invalid job');
         if (!await ensureJobViewAvailable(container, context)) return;
         const {default: ViewHandler} = await import('/SWAC/swac/ViewHandler.js');
         // SWAC appends WHERE arguments to the configured storage. Use a single

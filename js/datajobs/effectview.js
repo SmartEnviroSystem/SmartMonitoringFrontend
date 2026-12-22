@@ -256,6 +256,6 @@ export function paintObjectEffects(row, link, storage) {
     const anchor = row.querySelector('a[href*="job_detals"]');
     if (anchor) anchor.href = jobUrl(link.job.id, storage);
     cell.replaceChildren(status('automatic'));
-    for (const effect of link.effects) cell.append(badge(effect), effect.collection + ' ');
+    for (const effect of link.effects) cell.append(badge(effect), (effect.collection || '') + ' ');
     cell.append(element('div', link.job.action, 'uk-text-small uk-text-muted'));
 }

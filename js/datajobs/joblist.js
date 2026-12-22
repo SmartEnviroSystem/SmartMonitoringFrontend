@@ -24,8 +24,7 @@ export async function createObjectJobLists(container, objectId) {
     let sequence = 0;
     observe(container, () => loadObjectJobs(context, objectId), result => {
         const jobs = result?.groups[0]?.jobs || new Map();
-        const message = !result || result.unavailable ? 'failed' : result.ambiguous ? 'shared'
-            : result.partial ? 'incomplete' : !jobs.size ? 'no_usage' : null;
+        const message = !result || result.unavailable ? 'failed' : !jobs.size ? 'no_usage' : null;
         notice.hidden = !message;
         notice.className = message === 'no_usage' ? 'uk-text-muted' : 'uk-alert-warning';
         notice.textContent = message ? effectText(message) : '';

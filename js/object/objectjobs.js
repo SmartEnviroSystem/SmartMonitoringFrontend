@@ -223,11 +223,6 @@ function mountCard(row, record, link, object, storage, section, shared) {
     name.textContent = record.name || '#' + record.id;
     const metadata = node('div', 'uk-text-meta');
     if (record.action) metadata.append(translated('span', 'object_jobs_action'), ': ', record.action);
-    if (shared.context.storages.length > 1) {
-        const source = node('div');
-        source.append(translated('span', 'object_jobs_storage'), ': ', storage);
-        metadata.append(source);
-    }
     const effects = row.querySelector('[attrname="job_effects"]');
     function renderEffects() {
         effects.replaceChildren();
@@ -248,7 +243,7 @@ function mountCard(row, record, link, object, storage, section, shared) {
     const database = row.insertCell();
     database.className = 'job-database';
     database.append(metadata);
-    const collections = new Set(link.effects.map(effect => effect.collection));
+    const collections = new Set(link.effects.filter(effect => effect.key).map(effect => effect.collection));
     for (const collection of collections) {
         const details = node('details');
         const summary = node('summary', 'uk-text-bold');
@@ -364,9 +359,7 @@ export async function createObjectJobs(container, {objectId} = {}) {
     }
     container.replaceChildren();
     if (result.unavailable) container.append(translated('p', 'job_effect_failed', 'uk-alert-warning'));
-    else if (result.partial) container.append(translated('p', 'object_jobs_partial', 'uk-alert-warning'));
-    if (result.ambiguous) container.append(translated('p', 'job_effect_shared', 'uk-alert-warning'));
-    if (!result.groups.length && !result.partial && !result.ambiguous)
+    if (!result.groups.length)
         container.append(translated('p', 'object_jobs_empty', 'uk-text-muted'));
     const filter = node('select', 'uk-select uk-width-medium');
     const empty = translated('p', 'object_jobs_no_match', 'uk-text-muted');

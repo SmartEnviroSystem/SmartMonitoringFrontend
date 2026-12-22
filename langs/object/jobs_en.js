@@ -9,13 +9,11 @@ export default {
     object_jobs_failed: 'Devices with failed jobs',
     object_jobs_no_match: 'No matching devices found.',
     object_jobs_action: 'Job type',
-    object_jobs_storage: 'Job storage',
     object_jobs_latest: 'Latest record',
     object_jobs_last_run: 'Last completed run',
     object_jobs_no_run: 'No run found',
     object_jobs_details: 'Open object details',
     object_jobs_table_error: 'Could not load this table.',
     object_jobs_error: 'Could not load objects or jobs.',
-    object_jobs_empty: 'No objects with linked jobs found.',
-    object_jobs_partial: 'Some job links could not be determined. The list may be incomplete.'
+    object_jobs_empty: 'No objects with linked jobs found.'
 };
