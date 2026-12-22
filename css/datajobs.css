@@ -215,7 +215,7 @@
 }
 
 /* Keep the page background below a short job page. */
-body:has(> article > #job_details) {
+body:has(> article > :is(#job_details, #object_jobs)) {
     min-height: 100vh;
 }
 

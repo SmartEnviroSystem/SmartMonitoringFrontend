@@ -100,7 +100,8 @@ function renderPipelines(host, pipelines, storage, shared) {
         const current = snapshot?.currentRun;
         const waiting = snapshot?.waitingRuns?.length || 0;
         const panel = node('div', 'job-pipeline-summary');
-        const heading = node('div', 'job-pipeline-name', 'Pipeline: ' + (pipeline.name || '#' + pipeline.id));
+        const heading = node('div', 'job-pipeline-name');
+        heading.append(node('span', 'uk-text-muted', 'Pipeline: '), pipeline.name || '#' + pipeline.id);
         const play = node('button', 'uk-icon-button job-pipeline-start');
         play.type = 'button';
         play.disabled = action.disabled;
@@ -125,8 +126,7 @@ function renderPipelines(host, pipelines, storage, shared) {
             heading.append(queued);
         }
         if (!current && !waiting && snapshot?.state === 'idle')
-            heading.append(translated('span', 'job_pipeline_idle',
-                'uk-badge uk-background-muted uk-text-emphasis uk-margin-small-left'));
+            heading.title = text('job_pipeline_idle');
         const result = node('span', '', text(snapshot ? 'job_effect_loading' : 'job_status_unknown'));
         const last = node('div', 'job-pipeline-last');
         const label = text('object_jobs_last_run') || text('job_column_last_result');
@@ -140,7 +140,7 @@ function renderPipelines(host, pipelines, storage, shared) {
             if (run?.id) {
                 result.title = run.id;
                 const time = dateLabel(run.ts);
-                if (time) result.after(' (' + time + ')');
+                if (time) result.after(' ' + time);
                 result.className = 'uk-badge ' + (run.label === 'job_result_error' ? 'uk-label-danger'
                     : run.label === 'job_result_success' ? 'uk-label-success' : 'uk-background-muted uk-text-emphasis');
             }
@@ -205,7 +205,8 @@ function mountCard(row, record, link, object, storage, section, shared) {
     const toggle = node('button', 'job-toggle');
     toggle.type = 'button';
     toggle.append(chevron());
-    toggle.setAttribute('aria-expanded', 'true');
+    toggle.setAttribute('aria-expanded', 'false');
+    row.classList.add('job-collapsed');
     toggle.setAttribute('aria-label', record.name || '#' + record.id);
     toggle.addEventListener('click', () => {
         const collapsed = row.classList.toggle('job-collapsed');
@@ -227,14 +228,11 @@ function mountCard(row, record, link, object, storage, section, shared) {
         source.append(translated('span', 'object_jobs_storage'), ': ', storage);
         metadata.append(source);
     }
-    name.after(metadata);
     const effects = row.querySelector('[attrname="job_effects"]');
     function renderEffects() {
         effects.replaceChildren();
         for (const effect of link.effects) {
-            const icon = badge(effect);
-            if (link.effects.length > 1) icon.append(': ' + effect.collection);
-            effects.append(icon);
+            effects.append(badge(effect, true));
         }
     }
     renderEffects();
@@ -246,9 +244,10 @@ function mountCard(row, record, link, object, storage, section, shared) {
     const time = node('time');
     time.dataset.jobTime = '';
     const when = row.insertCell();
-    when.append(translated('span', 'job_history_time', 'job-label'), time);
+    when.append(translated('span', 'job_history_time', 'uk-hidden-visually'), time);
     const database = row.insertCell();
     database.className = 'job-database';
+    database.append(metadata);
     const collections = new Set(link.effects.map(effect => effect.collection));
     for (const collection of collections) {
         const details = node('details');
@@ -404,7 +403,7 @@ export async function createObjectJobs(container, {objectId} = {}) {
         } else {
             const count = [...jobs.values()].reduce((sum, map) => sum + map.size, 0);
             const summary = node('summary');
-            const counter = node('span', 'uk-badge uk-margin-small-left', count);
+            const counter = node('span', 'uk-badge uk-background-muted uk-text-emphasis uk-margin-small-left', count);
             const failed = new Set();
             section.jobs = jobs;
             section.filters = new Set();
@@ -420,7 +419,7 @@ export async function createObjectJobs(container, {objectId} = {}) {
                 if (failed.size) section.filters.add('failed');
                 else section.filters.delete('failed');
                 if (filter.value === 'failed') applyFilter();
-                counter.classList.toggle('object-jobs-failed', failed.size > 0);
+                section.classList.toggle('object-jobs-failed', failed.size > 0);
             };
             summary.append(chevron(), node('span', 'uk-text-bold', object.name || '#' + object.id), counter);
             const detail = translated('a', 'object_jobs_details', 'uk-link-text');
