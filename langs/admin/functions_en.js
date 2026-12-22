@@ -96,12 +96,16 @@ export default {
 
     func_data_api: 'Data API',
     func_data_api_desc: 'Integrates functions and help for the data API into the user interface.',
+    
     func_data_analysis: 'Data analysis',
     func_data_analysis_desc: 'Functions for analyzing and evaluating data.',
     func_data_analysis_list: 'Analysis list',
     func_data_analysis_list_desc: 'Displays a list of analysis functions for objects.',
     func_data_analysis_compare: 'Data comparison',
     func_data_analysis_compare_desc: 'Functions for comparing data.',
+    func_data_analysis_anomalies: 'Anomalie detection',
+    func_data_analysis_anomalies_desc: 'Functions for visualising data anomalies.',
+    
     func_dataflow: 'Data flow',
     func_dataflow_desc: 'Functions for building and controlling data flows.',
     func_datapipelines: 'Data pipelines',
