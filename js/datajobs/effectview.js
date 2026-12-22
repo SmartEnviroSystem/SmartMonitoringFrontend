@@ -160,7 +160,7 @@ export async function resolveObjects(job, context) {
 }
 
 export function mountDetails(container, context, id, reusable) {
-    const section = element('section', '', 'uk-margin');
+    const section = element('section', '', 'job-card');
     const content = element('div', text('loading'), 'uk-overflow-auto');
     content.setAttribute('role', 'status');
     content.setAttribute('swac_lang', 'job_effect_loading');

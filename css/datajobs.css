@@ -121,6 +121,104 @@
     transform: rotate(90deg);
 }
 
+/* One card per job. The first cell draws it behind the whole row, the padding leaves the gap between cards. */
+[data-joblist="list"]:not(.job-cards) > table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet {
+    position: relative;
+    z-index: 0;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet > td {
+    padding-top: 24px;
+}
+
+[data-joblist="list"]:not(.job-cards) > .uk-table tr.swac_repeatedForSet > td {
+    box-shadow: none;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet > td:first-child::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 8px 0 0;
+    border: 1px solid #e5e5e5;
+    border-radius: 4px;
+    background: #fff;
+}
+
+/* An expanded pipeline is one card around the cards of its jobs. */
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet:has(> td > button[aria-expanded="true"]) > td:first-child::before {
+    border-bottom: 0;
+    border-radius: 4px 4px 0 0;
+    background: #f8f8f8;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet.job-child > td:first-child::after {
+    content: "";
+    position: absolute;
+    z-index: -2;
+    inset: 0;
+    border: solid #e5e5e5;
+    border-width: 0 1px;
+    background: #f8f8f8;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet.job-child > td:first-child::before {
+    inset: 0 12px 8px;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet.job-child > td {
+    padding-top: 16px;
+    padding-bottom: 24px;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet.job-child-last > td:first-child::after {
+    border-bottom-width: 1px;
+    border-radius: 0 0 4px 4px;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet.job-child-last > td:first-child::before {
+    bottom: 12px;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet.job-child-last > td {
+    padding-bottom: 28px;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet:hover > td:first-child::before {
+    background: #f3f3f3;
+}
+
+[data-joblist="list"]:not(.job-cards) tr.swac_repeatedForSet:has(> td > button[aria-expanded]:enabled) {
+    cursor: pointer;
+}
+
+.job-card {
+    container-type: inline-size;
+    margin-top: 10px;
+    padding: 14px;
+    border: 1px solid #e5e5e5;
+    border-radius: 4px;
+    background: #fff;
+}
+
+.job-card > .job-step-details {
+    max-width: none;
+}
+
+.job-card .uk-badge {
+    white-space: nowrap;
+}
+
+/* Keep the page background below a short job page. */
+body:has(> article > #job_details) {
+    min-height: 100vh;
+}
+
 /* One card per run, its edge shows the outcome. */
 .job-run {
     margin-top: 10px;

@@ -21,6 +21,11 @@ document.addEventListener('swac_components_complete', async () => {
         };
         await new ViewHandler().load(container);
         if (record && container.swac_comp) {
+            // The heading shows these two.
+            for (const key of ['name', 'desc']) {
+                if (record[key]) document.querySelector(`[data-job="${key}"]`).textContent = record[key];
+                container.querySelector(`[data-job-attribute="${key}"]`)?.remove();
+            }
             const {mountDetails} = await import('./effectview.js');
             mountDetails(container, {...context, storage, headers: container.swac_comp.options.fromHeaders}, id, record.reusable);
         }
@@ -32,5 +37,7 @@ document.addEventListener('swac_components_complete', async () => {
         message.setAttribute('swac_lang', 'job_view_unavailable');
         message.textContent = window.swac.lang.getTranslationForId('job_view_unavailable');
         container.replaceChildren(message);
+    } finally {
+        container.hidden = false;
     }
 }, {once: true});

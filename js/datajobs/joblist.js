@@ -379,6 +379,13 @@ export async function createJobList(container, {
     await handler.load(list);
     view = list.swac_comp;
 
+    // The whole row opens a pipeline, except its controls and selected text.
+    if (!cards) list.addEventListener('click', event => {
+        if (event.target.closest('a, button, input') || String(window.getSelection())) return;
+        const toggle = event.target.closest('tr')?.querySelector('.swac_tablehierarchy_cell > button');
+        toggle?.click();
+        toggle?.blur();
+    });
     if (pipelineRows) addPipelineRows();
     window.swac.lang.translateAll(container);
     if (cards) {
@@ -695,6 +702,13 @@ export async function createJobList(container, {
         }
         if (!cards) {
             view.getPlugin('TableHierarchy').swac_comp.render();
+            const children = [...list.querySelectorAll('.swac_tablehierarchy_cell > button')]
+                .map(button => button.getAttribute('aria-controls').split(' '));
+            const [inside, last] = [new Set(children.flat()), new Set(children.map(ids => ids.at(-1)))];
+            for (const row of list.querySelectorAll('tr.swac_repeatedForSet')) {
+                row.classList.toggle('job-child', inside.has(row.id));
+                row.classList.toggle('job-child-last', last.has(row.id));
+            }
             // Reserve the deepest indentation, so expanding a pipeline does not move the columns.
             const indents = [...list.querySelectorAll('.swac_tablehierarchy_cell')].map(cell => parseFloat(cell.style.paddingLeft) || 0);
             const header = list.querySelector('.swac_tablehierarchy_header');
