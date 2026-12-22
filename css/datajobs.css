@@ -97,6 +97,157 @@
     color: #aaa !important;
 }
 
+/* One card per run, its edge shows the outcome. */
+.job-run {
+    margin-top: 10px;
+    border: 1px solid #e5e5e5;
+    border-left: 4px solid #ccc;
+    border-radius: 4px;
+    background: #fff;
+}
+
+.job-run-ok {
+    border-left-color: #32d296;
+}
+
+.job-run-failed {
+    border-left-color: #f0506e;
+}
+
+.job-run > summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    list-style: none;
+    cursor: pointer;
+}
+
+.job-run > summary::-webkit-details-marker {
+    display: none;
+}
+
+.job-run > summary:hover,
+.job-run[open] > summary,
+.job-step:hover {
+    background: #f8f8f8;
+}
+
+.job-run-time {
+    min-width: 65px;
+    color: #333;
+    font-variant-numeric: tabular-nums;
+}
+
+.job-run-chevron {
+    flex: none;
+    transition: transform .2s ease;
+}
+
+.job-run[open] > summary > .job-run-chevron,
+[aria-expanded="true"] > .job-run-chevron {
+    transform: rotate(90deg);
+}
+
+.job-run-content {
+    container-type: inline-size;
+    padding: 14px;
+    border-top: 1px solid #e5e5e5;
+}
+
+.job-step {
+    cursor: pointer;
+}
+
+.job-step > td:first-child {
+    width: 20px;
+}
+
+.job-step > td:nth-child(3) {
+    min-width: 180px;
+}
+
+.job-step-toggle {
+    width: 20px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+}
+
+.job-step-toggle > .job-run-chevron {
+    display: inline-block;
+}
+
+/* The details show the whole message. */
+.job-step-message {
+    display: -webkit-box;
+    min-width: 200px;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+/* Stays in view when a narrow screen scrolls the table. */
+.job-step-details {
+    display: grid;
+    position: sticky;
+    left: 12px;
+    box-sizing: border-box;
+    max-width: calc(100cqw - 24px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    padding: 14px;
+    border-radius: 4px;
+    background: #f8f8f8;
+}
+
+.job-step-wide {
+    grid-column: 1 / -1;
+    overflow-wrap: anywhere;
+}
+
+.job-step-details > dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 28px;
+    margin: 0;
+}
+
+.job-step-details dt {
+    color: #999;
+    font-size: .75rem;
+}
+
+.job-step-details dd {
+    margin: 0;
+    font-size: .875rem;
+    overflow-wrap: anywhere;
+}
+
+.job-step-details h4 {
+    margin: 0 0 6px;
+    font-size: .875rem;
+    font-weight: bold;
+}
+
+.job-step-details pre {
+    max-height: 320px;
+    margin: 0;
+    overflow: auto;
+    font-size: .75rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 959px) {
+    .job-step-details {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 /* Room for three buttons, so the columns keep their width when actions change. */
 @media (min-width: 960px) {
     [data-joblist="list"]:not(.job-cards) td.swac_tableactions_cell {

@@ -19,7 +19,7 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
     const table = (headings, rows) => {
         const element = node('table', null, 'uk-table uk-table-small uk-table-divider');
         const heading = element.appendChild(node('thead')).appendChild(node('tr'));
-        headings.forEach(key => heading.appendChild(node('th', text(key))));
+        headings.forEach(key => heading.appendChild(node('th', key && text(key))));
         const body = element.appendChild(node('tbody'));
         rows.forEach(values => {
             const row = body.appendChild(node('tr'));
@@ -33,33 +33,44 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
         wrapper.appendChild(element);
         return wrapper;
     };
+    const chevron = () => {
+        const icon = node('span', null, 'job-run-chevron');
+        icon.setAttribute('uk-icon', 'icon: chevron-right; ratio: 0.9');
+        icon.setAttribute('aria-hidden', 'true');
+        return icon;
+    };
     const snapshot = log => {
-        const details = node('details');
-        details.appendChild(node('summary', text('job_history_details')));
-        const metadata = details.appendChild(node('dl', null, 'uk-description-list'));
-        const reused = log.resultreused === true || log.resultreused === 'true' || log.resultreused === 1;
-        const notReused = log.resultreused === false || log.resultreused === 'false' || log.resultreused === 0;
-        const values = [
-            ['job_history_reused', text(reused ? 'job_history_yes' : notReused ? 'job_history_no' : 'job_history_not_recorded')],
-            ['job_history_valid_until', log.resultvaliduntil ?? text('job_history_not_recorded')],
-            ['job_history_input_origin', log.inputfromrunid ?? text('job_history_not_recorded')],
-            ['job_history_replay_origin', log.replayofrunid ?? text('job_history_not_recorded')]
-        ];
-        if (log.replayreason) values.push(['job_history_replay_reason', log.replayreason]);
-        for (const [label, value] of values) {
-            metadata.appendChild(node('dt', text(label)));
-            metadata.appendChild(node('dd', value));
+        const details = node('div', null, 'job-step-details');
+        const reused = [true, 'true', 1].includes(log.resultreused) ? 'job_history_yes'
+            : [false, 'false', 0].includes(log.resultreused) ? 'job_history_no' : null;
+        const metadata = details.appendChild(node('dl', null, 'job-step-wide'));
+        for (const [label, value] of [
+            ['job_history_reused', reused && text(reused)],
+            ['job_history_valid_until', log.resultvaliduntil],
+            ['job_history_attempt', log.attempt],
+            ['job_history_input_origin', log.inputfromrunid],
+            ['job_history_replay_origin', log.replayofrunid],
+            ['job_history_replay_reason', log.replayreason],
+            ['job_history_step_id', log.runid],
+            ['job_history_parent_id', log.parentrunid]
+        ]) {
+            if (value == null || value === '') continue;
+            const entry = metadata.appendChild(node('div'));
+            entry.append(node('dt', text(label)), node('dd', value));
         }
-        const fields = {runid: log.runid, parentrunid: log.parentrunid, attempt: log.attempt,
-            input: log.input, result: log.result};
-        for (const [key, value] of Object.entries(fields)) {
-            if (value == null) continue;
-            details.appendChild(node('strong', key));
-            let decoded = value;
+        const message = resultMessage(log);
+        if (message) {
+            const block = details.appendChild(node('section', null, 'job-step-wide'));
+            block.append(node('h4', text('job_history_error')), node('div', message, 'uk-text-small'));
+        }
+        for (const [label, value] of [['job_history_input', log.input], ['job_history_result', log.result]]) {
+            let decoded = value ?? text('job_history_not_recorded');
             if (typeof value === 'string') {
                 try { decoded = JSON.parse(value); } catch { /* Plain text result. */ }
             }
-            details.appendChild(node('pre', typeof decoded === 'string' ? decoded : JSON.stringify(decoded, null, 2)));
+            const block = details.appendChild(node('section'));
+            block.append(node('h4', text(label)),
+                node('pre', typeof decoded === 'string' ? decoded : JSON.stringify(decoded, null, 2)));
         }
         return details;
     };
@@ -79,10 +90,41 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
         if (ts) element.title = ts;
         return element;
     };
-    const renderLogs = logs => table(['job_history_step', 'job_column_name', 'job_history_time',
-        'job_column_status', 'job_column_last_duration', 'job_history_error', 'job_history_details'],
-        logs.map(log => [log.step, names(log.datajob_id), time(log), status(log), formatDuration(log.durationms),
-            resultMessage(log) || '-', snapshot(log)]));
+    const renderLogs = logs => {
+        const toggles = logs.map(() => {
+            const button = node('button', null, 'job-step-toggle');
+            button.type = 'button';
+            button.title = text('job_history_details');
+            button.setAttribute('aria-label', button.title);
+            button.setAttribute('aria-expanded', 'false');
+            button.append(chevron());
+            return button;
+        });
+        const wrapper = table([null, 'job_history_step', 'job_column_name', 'job_history_time',
+            'job_column_status', 'job_column_last_duration', 'job_history_error'],
+            logs.map((log, index) => [toggles[index], log.step, names(log.datajob_id), time(log), status(log),
+                formatDuration(log.durationms), node('div', resultMessage(log) || '-', 'job-step-message')]));
+        toggles.forEach((button, index) => {
+            const row = button.closest('tr');
+            row.className = 'job-step';
+            let details;
+            // The whole row opens the details, clicks on the button end up here as well.
+            row.addEventListener('click', () => {
+                if (String(window.getSelection())) return;
+                if (!details) {
+                    details = node('tr');
+                    const cell = details.appendChild(node('td'));
+                    cell.colSpan = row.cells.length;
+                    cell.append(snapshot(logs[index]));
+                    details.hidden = true;
+                    row.after(details);
+                }
+                details.hidden = !details.hidden;
+                button.setAttribute('aria-expanded', String(!details.hidden));
+            });
+        });
+        return wrapper;
+    };
 
     // Runs are listed by their latest log entry. Days and times stay as they are in the log.
     const runKey = log => log.chainrunid || 'legacy:' + log.id;
@@ -257,12 +299,16 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
                     host.appendChild(node('div', null, 'uk-heading-line uk-text-center uk-text-small uk-margin'))
                         .appendChild(node('span', day(log.ts, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'})));
                 }
-                const details = host.appendChild(node('details', null, 'uk-margin-small'));
+                const analysed = pipeline && analyse(group, pipeline, logs);
+                const outcome = lastOutcome(pipeline ? analysed.last : log);
+                const details = host.appendChild(node('details', null, 'job-run'
+                    + (['ok', 'failed'].includes(outcome) ? ' job-run-' + outcome : '')));
                 const run = log.chainrunid || text('job_history_legacy');
-                const summary = details.appendChild(node('summary', (log.ts ? clock(log.ts, logs) : '-') + ' - '));
+                const summary = details.appendChild(node('summary'));
                 summary.title = run;
-                summary.append(pipeline ? path(analyse(group, pipeline, logs)) : status(log));
-                const content = details.appendChild(node('div'));
+                summary.append(chevron(), node('span', log.ts ? clock(log.ts, logs) : '-', 'job-run-time'),
+                    pipeline ? path(analysed) : status(log));
+                const content = details.appendChild(node('div', null, 'job-run-content'));
                 let loaded = false;
                 const loadRun = async () => {
                     if (loaded) return;
