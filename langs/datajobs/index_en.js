@@ -1,4 +1,5 @@
 export default {
+    job_pipeline_idle: 'No active run',
     job_status_running: 'Running',
     job_status_waiting: 'Waiting',
     job_status_stopped: 'Stopped',
@@ -53,7 +54,6 @@ export default {
     job_pipeline_setup_unavailable: "Pipeline definitions could not be loaded. Check the backend schema and data migration.",
     job_pipeline_context_required: "Some jobs belong to multiple pipelines. Pipeline actions for these jobs are unavailable here because ownership is ambiguous.",
     job_pipeline_assignment_missing: "Some job edges have no pipeline assignment. Check datajobs_edges and datajobs_pipelines.",
-    job_pipeline_no_description: "No description",
     job_path_start: "Start",
     job_path_replay: "Replay of run",
     job_path_successful: "{count} successful jobs",
