@@ -283,6 +283,11 @@ export async function createJobList(container, {
         names: id => rows().map(jobOf).find(job => String(job.id) === String(id))?.name || '#' + id,
         pipelineEdges: pipeline => allEdges.filter(edge => String(edge.chainid) === String(pipeline.id)),
         pipelineName: id => pipelines.find(pipeline => String(pipeline.id) === String(id))?.name || '#' + id,
+        canOpenPipeline: id => pipelines.some(pipeline => String(pipeline.id) === String(id)),
+        openPipeline: (id, chainrunid) => {
+            const pipeline = pipelines.find(item => String(item.id) === String(id));
+            show({name: pipeline.name || '#' + id, pipeline}, chainrunid);
+        },
         isRunning: (pipeline, chainrunid) => !!chainrunid
             && pipelineStates.get(String(pipeline.id))?.currentRun?.chainrunid === chainrunid,
         ...historyLoader
@@ -755,7 +760,7 @@ export async function createJobList(container, {
             render();
         }
     }
-    function show(record) {
+    function show(record, chainrunid) {
         const title = modal.querySelector('.uk-modal-title');
         const key = record.pipeline ? 'job_pipeline_history_title' : 'job_history_title';
         title.setAttribute('swac_lang', key);
@@ -765,7 +770,7 @@ export async function createJobList(container, {
         name.textContent = record.name;
         description.textContent = typeof desc === 'string' ? desc.trim() : '';
         description.hidden = !description.textContent;
-        showHistory(record);
+        showHistory(record, chainrunid);
         UIkit.modal(modal).show();
     }
 }

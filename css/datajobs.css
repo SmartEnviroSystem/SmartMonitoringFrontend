@@ -163,6 +163,11 @@
     font-variant-numeric: tabular-nums;
 }
 
+.job-run-open {
+    flex: none;
+    margin-left: auto;
+}
+
 .job-run-chevron {
     flex: none;
     transition: transform .2s ease;

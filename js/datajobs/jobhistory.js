@@ -1,6 +1,7 @@
 /** History groups actual executions, independently of today's chain configuration. */
 export function createJobHistory(host, {loadLogs, replay, text, names, resultState, resultLabel, resultMessage, lastOutcome,
-    pipelineEdges = () => [], pipelineName = id => '#' + id, isRunning = () => false}) {
+    pipelineEdges = () => [], pipelineName = id => '#' + id, isRunning = () => false,
+    canOpenPipeline = () => false, openPipeline}) {
     let generation = 0;
     const node = (tag, content, className) => {
         const element = document.createElement(tag);
@@ -239,11 +240,33 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
     };
 
     // The log does not record whether a timer or a person started the run.
-    const describeStart = (log, runs) => {
+    const startOf = (log, runs) => {
         const parent = runs.find(run => run.runid === log.parentrunid && run !== log);
         const origin = log.replayofrunid || runs.find(run => run.replayofrunid)?.replayofrunid;
         const key = origin ? 'replay' : log.chainid != null ? (parent ? 'pipeline_after' : 'pipeline')
             : parent ? 'after' : Number(log.step ?? 0) > 0 ? 'chain' : 'direct';
+        return {parent, origin, key};
+    };
+    // One line per run of a job: what started it, the job, the outcome.
+    const jobPath = (log, group, logs) => {
+        const line = node('span');
+        if (log.chainrunid) {
+            const {origin, key} = startOf(log, group);
+            const source = origin && logs.find(run => run.runid === origin);
+            const start = node('span', key === 'replay'
+                ? text('job_path_replay') + ' ' + (source ? sourceLabel(source, log, logs) : origin)
+                : text(key === 'direct' ? 'job_path_start' : 'job_path_' + key), 'uk-text-muted');
+            if (log.chainid != null) start.title = pipelineName(log.chainid);
+            line.append(start, ' → ');
+        }
+        const outcome = lastOutcome(log);
+        line.append(node('span', names(log.datajob_id), 'uk-badge job-path job-path-'
+            + (outcome === 'ok' || outcome === 'failed' ? outcome : 'unused')), ' → ', status(log));
+        if (log.chainid != null && outcome !== 'failed') line.append(' → …');
+        return line;
+    };
+    const describeStart = (log, runs) => {
+        const {parent, origin, key} = startOf(log, runs);
         return node('p', text('job_start_text_' + key).replace('{run}', () => origin)
             .replace('{pipeline}', () => '"' + pipelineName(log.chainid) + '"')
             .replace('{job}', () => '"' + names(parent?.datajob_id) + '"'), 'uk-margin-small');
@@ -275,13 +298,16 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
         }
     }
 
-    const show = async record => {
+    const show = async (record, openRun) => {
         const current = ++generation;
         host.replaceChildren(info('job_history_loading'));
         try {
             const {pipeline} = record;
             const logs = pipeline ? await loadLogs('chainid', pipeline.id, 100)
                 : await loadLogs('datajob_id', record.id, 100);
+            // An older run is not among the latest entries.
+            if (openRun && !logs.some(log => log.chainrunid === openRun))
+                logs.push(...(await loadLogs('chainrunid', openRun, 1000)).reverse());
             if (current !== generation) return;
             host.replaceChildren(info((pipeline ? 'job_pipeline_history_' : 'job_history_')
                 + (logs.length ? 'limit' : 'empty')));
@@ -291,7 +317,7 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
                 if (!groups.has(key)) groups.set(key, []);
                 groups.get(key).push(log);
             }
-            let lastDay;
+            let lastDay, opened;
             for (const group of groups.values()) {
                 const log = group[0];
                 if (log.ts && log.ts.slice(0, 10) !== lastDay) {
@@ -307,7 +333,16 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
                 const summary = details.appendChild(node('summary'));
                 summary.title = run;
                 summary.append(chevron(), node('span', log.ts ? clock(log.ts, logs) : '-', 'job-run-time'),
-                    pipeline ? path(analysed) : status(log));
+                    pipeline ? path(analysed) : jobPath(log, group, logs));
+                if (!pipeline && log.chainrunid && canOpenPipeline(log.chainid)) {
+                    const button = summary.appendChild(node('button', text('job_history_open_pipeline'),
+                        'uk-button uk-button-default uk-button-small job-run-open'));
+                    button.type = 'button';
+                    button.addEventListener('click', event => {
+                        event.preventDefault();
+                        openPipeline(log.chainid, log.chainrunid);
+                    });
+                }
                 const content = details.appendChild(node('div', null, 'job-run-content'));
                 let loaded = false;
                 const loadRun = async () => {
@@ -323,7 +358,7 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
                         else if (!log.chainrunid) content.prepend(node('p', run, 'uk-text-meta uk-margin-small'));
                         else if (runs.length) content.prepend(describeStart(log, runs), idLine([['job_history_run_id', run]]));
                         if (runs.length >= 1000) content.appendChild(info('job_history_steps_limit'));
-                        if (log.chainrunid) {
+                        if (pipeline && log.chainrunid) {
                             const button = content.appendChild(node('button', text('job_history_preview'), 'uk-button uk-button-default uk-button-small'));
                             button.type = 'button';
                             const plan = content.appendChild(node('div'));
@@ -335,10 +370,15 @@ export function createJobHistory(host, {loadLogs, replay, text, names, resultSta
                     }
                 };
                 details.addEventListener('toggle', () => { if (details.open) loadRun(); });
+                if (openRun && log.chainrunid === openRun) {
+                    opened = details;
+                    details.open = true;
+                }
             }
+            opened?.scrollIntoView({block: 'center'});
         } catch (error) {
             if (current === generation)
-                showError(host, error, () => show(record));
+                showError(host, error, () => show(record, openRun));
         }
     };
     return show;
