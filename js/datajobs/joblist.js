@@ -588,7 +588,19 @@ export async function createJobList(container, {
             render();
         });
     }
-    function renderPipelineRow({row, record}) {
+    // Expand once per failed run. An expandWhen predicate would force the
+    // pipeline back open on every click, including after a manual collapse.
+    function expandFailedPipeline(entry, snapshot, previous) {
+        const live = snapshot?.currentRun;
+        const failed = live?.steps?.some(step => lastOutcome(step.lastlog?.[0]) === 'failed'
+            || lastOutcome({runstate: step.state}) === 'failed');
+        const runId = failed ? live.chainrunid : previous?.label === 'job_result_error' ? previous.id : null;
+        if (!runId || entry.expandedFailure === runId) return;
+        entry.expandedFailure = runId;
+        view.getPlugin('TableHierarchy').swac_comp.expanded.add(entry.row);
+    }
+    function renderPipelineRow(entry) {
+        const {row, record} = entry;
         const snapshot = pipelineStates.get(String(record.pipeline.id));
         const running = !!snapshot?.currentRun || snapshot?.state === 'running';
         const waiting = snapshot?.state === 'waiting' || !!snapshot?.waitingRuns?.length;
@@ -598,7 +610,9 @@ export async function createJobList(container, {
                 : enabled(job?.active) ? 'job_status_ready' : 'job_status_disabled', tone: 'neutral'});
         update(row.querySelector('[data-job-running]'), 'hidden', !running);
         const failure = actionErrors.get(record.id);
-        const label = failure ? 'job_result_error' : pipelineRuns.get(String(record.pipeline.id))?.label;
+        const previous = pipelineRuns.get(String(record.pipeline.id));
+        expandFailedPipeline(entry, snapshot, previous);
+        const label = failure ? 'job_result_error' : previous?.label;
         badge(row.querySelector('[attrname="job_last_result"]'), label === 'job_result_error' ? {label, tone: 'danger'}
             : label === 'job_result_success' ? {label, tone: 'success'}
                 : {label: 'job_result_unknown', tone: 'neutral'}, failure);

@@ -22,7 +22,12 @@
 }
 
 .job-effect-irreversible {
-    background-color: #f0506e;
+    background-color: #999;
+}
+
+.uk-badge.uk-background-muted[attrname="job_status"] {
+    background-color: #999;
+    color: #fff !important;
 }
 
 .job-effect-unknown {
